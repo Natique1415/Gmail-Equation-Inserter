@@ -10,9 +10,9 @@
 
   const COMPOSE_ROOT = '[role="dialog"], .T-I-KE, .AD';
   const ACTIONS = [
-    '[aria-label^="Formatting options" i], [data-tooltip^="Formatting options" i]',
     '[aria-label^="Attach files" i], [data-tooltip^="Attach files" i]',
     '[aria-label^="Insert link" i], [data-tooltip^="Insert link" i]',
+    '[aria-label^="Formatting options" i], [data-tooltip^="Formatting options" i]',
   ];
   const buttons = new WeakMap();
 
@@ -21,11 +21,14 @@
     // control inside its action row, never after the table or inside a button.
     const local = selector => Array.from(root.querySelectorAll(selector)).find(el =>
       el.closest(COMPOSE_ROOT) === root &&
+      el.getClientRects().length && getComputedStyle(el).visibility === 'visible' &&
       !el.closest('[contenteditable="true"], [hidden], [aria-hidden="true"], .geq-toolbar-btn')
     );
+    // Gmail also labels its collapsible toolbar "Formatting options".
+    // Only anchor to a control, even while that panel is expanded.
     for (const selector of ACTIONS) {
-      const control = local(selector);
-      if (control) return control.closest('button, [role="button"]') || control;
+      const control = local(`:is(${selector}):is(button, [role="button"])`);
+      if (control) return control;
     }
     // Non-English Gmail: use the action group rather than tooltip text.
     if (!local('.aDh, .btC') && !root.querySelector('[contenteditable="true"]')) return null;
@@ -129,13 +132,14 @@
     return btn;
   }
 
-  // ── Debounced MutationObserver ────────────────────────────
-  // Gmail's DOM is extremely busy. Without debouncing, injectButtons
-  // (which does a querySelectorAll scan) runs hundreds of times/second.
+  // Coalesce changes without waiting indefinitely for Gmail to go idle.
   let debounceTimer = null;
   const observer = new MutationObserver(() => {
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(injectButtons, 250);
+    if (debounceTimer !== null) return;
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      injectButtons();
+    }, 250);
   });
 
   observer.observe(document.body, { childList: true, subtree: true });

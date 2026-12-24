@@ -17,10 +17,15 @@ const fixture = `<!doctype html><meta charset="utf-8">
 </style>
 <div id="compose" role="dialog">
   <div id="draft" class="Am Al editable" contenteditable="true">Example draft</div>
-  <div class="aDh"><table><tbody><tr><td>
+  <div class="aDh">
+    <div style="display:none">
+      <div role="toolbar" aria-label="Formatting options"></div>
+      <div role="button" aria-label="Attach files"></div>
+    </div>
+    <table><tbody><tr><td>
     <div class="actions">
       <button>Send</button><button aria-label="Formatting options (Ctrl+Shift+F)">Aa</button>
-      <button aria-label="Attach files">Attach</button><button>More</button>
+      <div role="button" aria-label="Attach files">Attach</div><button>More</button>
     </div>
   </td></tr></tbody></table></div>
 </div>
@@ -79,7 +84,7 @@ async function run(context) {
     const row = await page.locator('.actions').boundingBox();
     assert(box.y >= row.y && box.y + box.height <= row.y + row.height);
     assert(box.x >= row.x && box.x + box.width <= row.x + row.width);
-    assert.equal(await button.evaluate(el => el.previousElementSibling.textContent), 'Aa');
+    assert.equal(await button.evaluate(el => el.previousElementSibling.textContent), 'Attach');
   }
   await checkRow();
   await page.evaluate(() => {
@@ -108,6 +113,13 @@ async function run(context) {
   assert(Math.abs((sigma.y + sigma.height / 2) - (formatting.y + formatting.height / 2)) < 2);
   assert(sigma.x >= formatting.x + formatting.width);
   console.log('PASS Separate table cells keep the equation button on the same line');
+  if (process.argv.includes('--toolbar-only')) {
+    await button.click();
+    await page.locator('#geq-modal').waitFor();
+    assert.deepEqual(errors, []);
+    console.log('PASS Toolbar button opens the editor');
+    return;
+  }
 
   await button.focus();
   await key('Enter');
