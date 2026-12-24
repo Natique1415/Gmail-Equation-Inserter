@@ -113,6 +113,15 @@ async function run(context) {
   assert(Math.abs((sigma.y + sigma.height / 2) - (formatting.y + formatting.height / 2)) < 2);
   assert(sigma.x >= formatting.x + formatting.width);
   console.log('PASS Separate table cells keep the equation button on the same line');
+  if (process.argv.includes('--mathlive')) {
+    page.on('console', msg => {
+      if (msg.type() === 'error') console.error(msg.text().slice(0, 300));
+    });
+    await button.click();
+    await require('./mathlive.cjs')(page);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes('--toolbar-only')) {
     await button.click();
     await page.locator('#geq-modal').waitFor();

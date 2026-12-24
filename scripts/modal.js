@@ -42,7 +42,15 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           </svg>
           Recent
         </button>
+        <button class="geq-tab" data-tab="prototype" title="MathLive prototype">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 13h4l4 8 5-18h7"/>
+          </svg>
+          MathLive
+        </button>
       </div>
+
+      <div id="geq-panel-prototype" hidden></div>
 
       <!-- VISUAL PANEL -->
       <div id="geq-panel-visual" class="geq-panel">
@@ -137,6 +145,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       <div id="geq-copy-status" role="status" aria-atomic="true"></div>
 
       <div id="geq-bottom-row">
+        <div id="geq-prototype-note">Local prototype. Closing clears this equation. Use the regular tabs to copy or insert.</div>
         <div id="geq-size-row">
           <label for="geq-size">Size</label>
           <input type="range" id="geq-size" min="14" max="40" value="22" step="1" />
@@ -185,6 +194,35 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   const clearBtn = $('#geq-visual-clear');
   const previewSection = $('#geq-preview-section');
   const modal = $('#geq-modal');
+  const prototype = $('#geq-panel-prototype');
+  let editorFrame;
+
+  // Mount the extension page on first use. The field keeps its own state
+  // across tab switches and never shares its contents with the draft.
+  function showPrototype(visible) {
+    prototype.hidden = !visible;
+    modal.classList.toggle('geq-prototyping', visible);
+    $('#geq-cancel').textContent = visible ? 'Close' : 'Cancel';
+    if (!visible) return;
+    if (!editorFrame) {
+      editorFrame = document.createElement('iframe');
+      editorFrame.title = 'MathLive equation prototype';
+      editorFrame.src = chrome.runtime.getURL('prototype/editor.html');
+      // A document-wide iframe rewrite in live Gmail added srcdoc="",
+      // which takes precedence over src. Scope the frame to our own DOM.
+      editorFrame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+      prototype.attachShadow({ mode: 'open' }).append(editorFrame);
+    }
+    editorFrame.focus();
+  }
+
+  function handlePrototypeKey(event) {
+    if (activeTab === 'prototype' && editorFrame && event.source === editorFrame.contentWindow &&
+        event.origin === new URL(editorFrame.src).origin && event.data === 'geq-escape') {
+      closeModal();
+    }
+  }
+  window.addEventListener('message', handlePrototypeKey);
 
   // Visual tab is default — preview section not needed here
   previewSection.style.display = 'none';
@@ -233,6 +271,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     clearTimeout(slotDebounce);
     clearTimeout(resizeSaveTimer);
     document.removeEventListener('keydown', handleKey, true);
+    window.removeEventListener('message', handlePrototypeKey);
     resizeObserver.disconnect();
     overlay.remove();
     if (!inserted) opener?.focus({ preventScroll: true });
@@ -273,7 +312,16 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
 
       // Preview only needed on LaTeX and Recent tabs
-      previewSection.style.display = name === 'visual' ? 'none' : '';
+      previewSection.style.display = name === 'visual' || name === 'prototype' ? 'none' : '';
+      showPrototype(name === 'prototype');
+      if (name === 'prototype') {
+        cancelPreview();
+        clearTimeout(slotDebounce);
+        updateActions(false);
+        clearInsertError();
+        copyStatus.textContent = '';
+        return;
+      }
 
       // Sync latex <-> visual on switch
       if (name === 'latex') showValidation(latexInput.value.trim());

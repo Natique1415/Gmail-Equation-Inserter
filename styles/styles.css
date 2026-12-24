@@ -159,9 +159,39 @@ button.geq-toolbar-btn:focus-visible,
 /* ── Mode tabs ───────────────────────────────────────────── */
 #geq-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 10px 20px 0;
   border-bottom: 1px solid #e8eaed;
+}
+
+#geq-prototype-note {
+  display: none;
+  color: #5f6368;
+  font-size: 12px;
+  line-height: 1.5;
+  flex: 1;
+}
+
+#geq-modal.geq-prototyping {
+  display: flex;
+  flex-direction: column;
+}
+
+#geq-modal.geq-prototyping > * {
+  flex-shrink: 0;
+}
+
+#geq-panel-prototype {
+  flex: 1 0 416px;
+}
+
+#geq-modal.geq-prototyping #geq-prototype-note {
+  display: block;
+}
+
+#geq-modal.geq-prototyping :is(#geq-copy, #geq-insert, #geq-size-row) {
+  display: none;
 }
 
 .geq-tab {

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; img-src 'self' data:; object-src 'none'">
+  <title>MathLive equation prototype</title>
+  <link rel="stylesheet" href="../styles/styles.css">
+  <link rel="stylesheet" href="editor.css">
+  <script type="module" src="editor.js"></script>
+</head>
+<body>
+  <main class="geq-panel">
+    <h2 class="geq-section-label" id="structures">Structures</h2>
+    <div id="geq-structures" role="group" aria-labelledby="structures">
+      <button id="fraction" class="geq-struct-btn">
+        <math aria-hidden="true"><mfrac><mi>a</mi><mi>b</mi></mfrac></math>
+        <span class="geq-struct-label">Fraction</span>
+      </button>
+      <button id="root" class="geq-struct-btn">
+        <math aria-hidden="true"><msqrt><mi>x</mi></msqrt></math>
+        <span class="geq-struct-label">Square root</span>
+      </button>
+      <button id="power" class="geq-struct-btn">
+        <math aria-hidden="true"><msup><mi>x</mi><mn>2</mn></msup></math>
+        <span class="geq-struct-label">Power</span>
+      </button>
+    </div>
+    <h2 class="geq-section-label">Your equation</h2>
+    <div id="geq-visual-eq-wrap">
+      <div id="workspace">
+        <div id="mount"></div>
+        <span id="hint" class="geq-eq-placeholder">Type here or choose a structure above</span>
+      </div>
+      <div id="geq-visual-eq-actions">
+        <span id="help"><kbd>Tab</kbd> Next box &nbsp; <kbd>→</kbd> Move out of a structure</span>
+        <button id="geq-visual-undo" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M3 7v6h6"/><path d="M3 13C5.5 7 11 4 17 6s9 8 7 14"/>
+          </svg>
+          Undo
+        </button>
+        <button id="geq-visual-clear" disabled>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>
+          </svg>
+          Clear
+        </button>
+      </div>
+    </div>
+    <h2 class="geq-section-label" id="latex-label">Generated LaTeX</h2>
+    <pre id="source" tabindex="0" aria-labelledby="latex-label"></pre>
+    <p id="error" role="alert" hidden>Couldn’t load MathLive. Reopen the editor or use the Visual tab.</p>
+  </main>
+</body>
+</html>

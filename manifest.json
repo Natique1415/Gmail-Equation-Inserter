@@ -46,7 +46,8 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "icons/*"
+        "icons/*",
+        "prototype/editor.html"
       ],
       "matches": [
         "https://mail.google.com/*"

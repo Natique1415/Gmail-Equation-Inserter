@@ -1,0 +1,103 @@
+/* The frame uses the same panel, structure tiles and action buttons as Visual.
+   Only the editable math field, keyboard hints and source output are unique. */
+body {
+  margin: 0;
+  color: #202124;
+  font: 14px "Google Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
+h2 { margin: 14px 0 0; }
+h2:first-child { margin-top: 0; }
+
+.geq-struct-btn math {
+  height: 26px;
+  font-size: 18px;
+  color: #202124;
+}
+
+#geq-visual-eq-wrap:has(math-field:focus-within) {
+  border-color: #1a73e8;
+  background: #fafcff;
+  box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.12);
+}
+
+#workspace {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 94px;
+  max-height: 132px;
+  overflow: auto;
+  cursor: text;
+}
+
+#mount {
+  min-width: 0;
+  max-width: 100%;
+  width: fit-content;
+  margin-inline: auto;
+}
+
+#workspace:has(#hint:not([hidden])) #mount {
+  width: 230px;
+}
+
+math-field {
+  display: block;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 28px;
+  --caret-color: #1a73e8;
+  --selection-background-color: #d4e6ff;
+}
+
+math-field::part(menu-toggle),
+math-field::part(virtual-keyboard-toggle) { display: none; }
+
+#hint {
+  position: absolute;
+  inset-inline: 20px;
+  pointer-events: none;
+  color: #70757a;
+}
+
+#geq-visual-eq-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+#help {
+  margin-right: auto;
+  color: #5f6368;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+@media (max-width: 480px) {
+  #help { flex-basis: 100%; }
+}
+
+kbd {
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+#source {
+  background: #f8f9fa;
+  border: 1px solid #e8eaed;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0;
+  font: 13px/1.5 'Fira Mono', 'Roboto Mono', 'Courier New', monospace;
+  min-height: 40px;
+  max-height: 80px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+}
+
+#source:empty::before { content: "Your LaTeX will appear here"; color: #70757a; }
+button:focus-visible, pre:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
