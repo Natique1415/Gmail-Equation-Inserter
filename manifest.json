@@ -26,7 +26,6 @@
         "https://mail.google.com/*"
       ],
       "js": [
-        "scripts/data.js",
         "scripts/validator.js",
         "scripts/inserter.js",
         "scripts/modal.js",
@@ -47,7 +46,7 @@
     {
       "resources": [
         "icons/*",
-        "prototype/editor.html"
+        "editor/editor.html"
       ],
       "matches": [
         "https://mail.google.com/*"

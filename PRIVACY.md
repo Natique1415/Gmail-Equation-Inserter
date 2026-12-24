@@ -4,7 +4,9 @@ Gmail Equation Inserter runs on Gmail pages. It looks for compose controls and u
 
 ## Rendering
 
-The extension sends LaTeX to **latex.codecogs.com** in image request URLs. This happens for previews as you edit, structure examples, recent equation thumbnails, and PNG rendering for Copy or Insert. Preview requests can include unfinished equations. Avoid entering confidential material you do not want to share with CodeCogs.
+Typing and editing in **Visual** uses MathLive and fonts bundled with the extension. This step runs locally.
+
+Switching to **LaTeX** or **Recent** can send the current formula to **latex.codecogs.com** in an image request URL before you click Insert. LaTeX previews update as you type and can include unfinished equations. Recent may also request thumbnails for saved formulas. **Copy PNG** and **Insert Equation** use CodeCogs for PNG rendering on all tabs unless the image is already cached. Avoid entering confidential material you do not want to share with CodeCogs.
 
 The extension does not include your message body, recipients or subject in rendering requests. When you insert an image, Gmail handles the draft and its attachments.
 

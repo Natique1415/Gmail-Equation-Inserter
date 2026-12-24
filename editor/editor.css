@@ -1,5 +1,3 @@
-/* The frame uses the same panel, structure tiles and action buttons as Visual.
-   Only the editable math field, keyboard hints and source output are unique. */
 body {
   margin: 0;
   color: #202124;

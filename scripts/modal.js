@@ -1,11 +1,10 @@
 /* modules/modal.js — Equation editor modal UI
- * Depends on: data.js, validator.js, inserter.js (loaded before this) */
+ * Depends on: validator.js, inserter.js (loaded before this) */
 window.GEQ = window.GEQ || {};
 
 GEQ.openModal = function (composeBody, savedRange, opener) {
   if (document.getElementById('geq-overlay')) return;
 
-  const { SYMBOL_GROUPS, STRUCTURES } = GEQ;
   const { escapeAttr, escapeHtml } = GEQ;
 
   const overlay = document.createElement('div');
@@ -42,76 +41,9 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           </svg>
           Recent
         </button>
-        <button class="geq-tab" data-tab="prototype" title="MathLive prototype">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">
-            <path d="M2 13h4l4 8 5-18h7"/>
-          </svg>
-          MathLive
-        </button>
       </div>
 
-      <div id="geq-panel-prototype" hidden></div>
-
-      <!-- VISUAL PANEL -->
-      <div id="geq-panel-visual" class="geq-panel">
-        <div class="geq-section-label">Structures</div>
-        <div id="geq-structures">
-          ${STRUCTURES.map((s, i) => `
-            <button class="geq-struct-btn" data-idx="${i}" title="${escapeAttr(s.label)}">
-              <img class="geq-struct-img" src="${GEQ.buildSvgUrl(s.latex)}" alt="${escapeAttr(s.label)}" loading="lazy" />
-              <span class="geq-struct-label">${s.label}</span>
-            </button>`).join('')}
-        </div>
-
-        <div id="geq-slot-editor" style="display:none">
-          <div id="geq-slot-header">
-            <span id="geq-slot-title"></span>
-            <button id="geq-slot-close" title="Cancel">x</button>
-          </div>
-          <div id="geq-slot-fields"></div>
-          <div id="geq-slot-preview-wrap">
-            <img id="geq-slot-preview-img" alt="preview" />
-          </div>
-          <button id="geq-slot-insert" class="geq-btn-secondary">Add to equation</button>
-        </div>
-
-        <div class="geq-section-label" style="margin-top:14px">Symbols</div>
-        <div id="geq-sym-tabs">
-          ${SYMBOL_GROUPS.map((g, i) => `
-            <button class="geq-sym-tab ${i === 0 ? 'geq-sym-tab-active' : ''}" data-group="${g.id}">
-              <span class="geq-sym-tab-icon">${g.icon}</span>${g.label}
-            </button>`).join('')}
-        </div>
-        <div id="geq-sym-grid">
-          ${SYMBOL_GROUPS.map((g, i) => `
-            <div class="geq-sym-panel ${i === 0 ? 'geq-sym-panel-active' : ''}" data-group="${g.id}">
-              ${g.symbols.map(s => `
-                <button class="geq-sym" data-latex="${escapeAttr(s.l)}" title="${escapeAttr(s.l)}">${s.d}</button>`
-  ).join('')}
-            </div>`).join('')}
-        </div>
-
-        <div class="geq-section-label" style="margin-top:14px">Your equation</div>
-        <div id="geq-visual-eq-wrap">
-          <div id="geq-visual-eq-display">
-            <span class="geq-eq-placeholder">Click structures &amp; symbols above to build your equation...</span>
-          </div>
-          <div id="geq-visual-eq-actions">
-            <button id="geq-visual-undo" title="Undo last piece" disabled>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M3 7v6h6"/><path d="M3 13C5.5 7 11 4 17 6s9 8 7 14"/>
-              </svg>
-              Undo
-            </button>
-            <button id="geq-visual-clear" title="Clear all" disabled>
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>
-              </svg>
-              Clear
-            </button>
-          </div>
-        </div>
-      </div>
+      <div id="geq-panel-visual"></div>
 
       <!-- LATEX PANEL -->
       <div id="geq-panel-latex" class="geq-panel" style="display:none">
@@ -145,7 +77,6 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       <div id="geq-copy-status" role="status" aria-atomic="true"></div>
 
       <div id="geq-bottom-row">
-        <div id="geq-prototype-note">Local prototype. Closing clears this equation. Use the regular tabs to copy or insert.</div>
         <div id="geq-size-row">
           <label for="geq-size">Size</label>
           <input type="range" id="geq-size" min="14" max="40" value="22" step="1" />
@@ -164,10 +95,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   // ── State ────────────────────────────────────────────────
   let activeTab = 'visual';
   let visualLatex = '';
-  let visualParts = [];
   let currentSize = 22;
   let previewTimer = null;
-  let slotDebounce = null;
   let inFlight = false;
   let copying = false;
   let ready = false;
@@ -185,44 +114,73 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   const copyStatus = $('#geq-copy-status');
   const recentStatus = $('#geq-recent-status');
   const latexInput = $('#geq-latex-input');
-  const eqDisplay = $('#geq-visual-eq-display');
-  const slotEditor = $('#geq-slot-editor');
   const validationEl = $('#geq-validation-msg');
   const insertError = $('#geq-insert-error');
   const recentContent = $('#geq-recent-content');
-  const undoBtn = $('#geq-visual-undo');
-  const clearBtn = $('#geq-visual-clear');
   const previewSection = $('#geq-preview-section');
   const modal = $('#geq-modal');
-  const prototype = $('#geq-panel-prototype');
-  let editorFrame;
+  const visual = $('#geq-panel-visual');
+  let port;
+  let editorTimeout;
+  let visualReady = false;
+  let revision = 0;
 
-  // Mount the extension page on first use. The field keeps its own state
-  // across tab switches and never shares its contents with the draft.
-  function showPrototype(visible) {
-    prototype.hidden = !visible;
-    modal.classList.toggle('geq-prototyping', visible);
-    $('#geq-cancel').textContent = visible ? 'Close' : 'Cancel';
-    if (!visible) return;
-    if (!editorFrame) {
-      editorFrame = document.createElement('iframe');
-      editorFrame.title = 'MathLive equation prototype';
-      editorFrame.src = chrome.runtime.getURL('prototype/editor.html');
-      // A document-wide iframe rewrite in live Gmail added srcdoc="",
-      // which takes precedence over src. Scope the frame to our own DOM.
-      editorFrame.style.cssText = 'display:block;width:100%;height:100%;border:0';
-      prototype.attachShadow({ mode: 'open' }).append(editorFrame);
-    }
-    editorFrame.focus();
+  function visualUnavailable() {
+    clearTimeout(editorTimeout);
+    port?.close();
+    port = null;
+    visualReady = false;
+    visual.shadowRoot?.replaceChildren(document.createElement('slot'));
+    visual.classList.add('geq-panel');
+    visual.setAttribute('role', 'alert');
+    visual.textContent = 'Visual editing is unavailable. Use the LaTeX tab or reload Gmail.';
+    if (activeTab === 'visual') updateActions(false);
   }
 
-  function handlePrototypeKey(event) {
-    if (activeTab === 'prototype' && editorFrame && event.source === editorFrame.contentWindow &&
-        event.origin === new URL(editorFrame.src).origin && event.data === 'geq-escape') {
-      closeModal();
+  function mountEditor() {
+    const frame = document.createElement('iframe');
+    frame.title = 'Visual equation editor';
+    try {
+      frame.src = chrome.runtime.getURL('editor/editor.html');
+    } catch {
+      // The extension may have been reloaded while Gmail stayed open.
+      return visualUnavailable();
     }
+    frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+    editorTimeout = setTimeout(visualUnavailable, 10000);
+    frame.addEventListener('load', () => {
+      if (!overlay.isConnected || !frame.isConnected) return;
+      const channel = new MessageChannel();
+      port = channel.port1;
+      port.onmessage = handleEditorMessage;
+      frame.contentWindow.postMessage('geq-connect', new URL(frame.src).origin, [channel.port2]);
+      if (revision) port.postMessage({ type: 'set', revision, latex: visualLatex });
+    }, { once: true });
+    // Gmail rewrites document-level iframes with srcdoc="", overriding src.
+    visual.attachShadow({ mode: 'open' }).append(frame);
   }
-  window.addEventListener('message', handlePrototypeKey);
+
+  function handleEditorMessage({ data }) {
+    if (!overlay.isConnected) return;
+    if (data.type === 'error') return visualUnavailable();
+    if (data.type === 'escape' && activeTab === 'visual') return closeModal();
+    if (data.type === 'ready') {
+      clearTimeout(editorTimeout);
+      visualReady = revision === 0;
+    } else {
+      // Ignore replies for a previous LaTeX import. Loading a value can
+      // normalize its spelling, so keep the original until an actual edit.
+      if (data.revision !== revision) return;
+      if (data.type === 'loaded') visualReady = true;
+      else if (data.type === 'change' && activeTab === 'visual') {
+        visualLatex = data.latex;
+        clearInsertError();
+      } else return;
+    }
+    if (activeTab === 'visual') schedulePreview();
+  }
+
+  mountEditor();
 
   // Visual tab is default — preview section not needed here
   previewSection.style.display = 'none';
@@ -268,10 +226,10 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   function closeModal(inserted = false) {
     if (inFlight) return;
     cancelPreview();
-    clearTimeout(slotDebounce);
     clearTimeout(resizeSaveTimer);
     document.removeEventListener('keydown', handleKey, true);
-    window.removeEventListener('message', handlePrototypeKey);
+    clearTimeout(editorTimeout);
+    port?.close();
     resizeObserver.disconnect();
     overlay.remove();
     if (!inserted) opener?.focus({ preventScroll: true });
@@ -307,32 +265,18 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       activeTab = name;
 
       $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
-      $('#geq-panel-visual').style.display = name === 'visual' ? '' : 'none';
+      visual.style.display = name === 'visual' ? '' : 'none';
       $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
       $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
 
       // Preview only needed on LaTeX and Recent tabs
-      previewSection.style.display = name === 'visual' || name === 'prototype' ? 'none' : '';
-      showPrototype(name === 'prototype');
-      if (name === 'prototype') {
-        cancelPreview();
-        clearTimeout(slotDebounce);
-        updateActions(false);
-        clearInsertError();
-        copyStatus.textContent = '';
-        return;
-      }
-
-      // Sync latex <-> visual on switch
+      previewSection.style.display = name === 'visual' ? 'none' : '';
       if (name === 'latex') showValidation(latexInput.value.trim());
-      if (name === 'visual') {
-        const incoming = latexInput.value.trim();
-        if (incoming !== visualLatex) {
-          visualParts = incoming ? [incoming] : [];
-          visualLatex = incoming;
-          renderEqDisplay();
-          updateUndoButtons();
-        }
+      if (name === 'visual' && latexInput.value !== visualLatex) {
+        visualLatex = latexInput.value;
+        visualReady = false;
+        revision++;
+        port?.postMessage({ type: 'set', revision, latex: visualLatex });
       }
 
       clearInsertError();
@@ -421,118 +365,6 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     });
   }
 
-  // ── Structure clicks -> slot editor ──────────────────────
-  $$('.geq-struct-btn').forEach(btn => {
-    btn.addEventListener('click', () => openSlotEditor(STRUCTURES[parseInt(btn.dataset.idx, 10)]));
-  });
-
-  function openSlotEditor(struct) {
-    clearTimeout(slotDebounce);
-    slotEditor.style.display = 'block';
-    $('#geq-slot-title').textContent = struct.label;
-
-    const fields = $('#geq-slot-fields');
-    fields.innerHTML = struct.slots.map((slot, i) => `
-      <div class="geq-slot-field">
-        <label class="geq-slot-label" for="geq-slot-${i}">${slot.label}</label>
-        <input class="geq-slot-input" id="geq-slot-${i}" type="text"
-          placeholder="${escapeAttr(slot.placeholder)}" autocomplete="off" spellcheck="false" />
-      </div>`).join('');
-
-    const slotPreviewImg = $('#geq-slot-preview-img');
-    const getValues = () => struct.slots.map((_, i) => ($(`#geq-slot-${i}`)?.value.trim() || ''));
-
-    function updateSlotPreview() {
-      slotPreviewImg.src = GEQ.buildSvgUrl(struct.build(getValues()));
-    }
-
-    const allInputs = Array.from(fields.querySelectorAll('.geq-slot-input'));
-
-    allInputs.forEach((inp, idx) => {
-      inp.addEventListener('input', () => {
-        clearTimeout(slotDebounce);
-        slotDebounce = setTimeout(updateSlotPreview, 300);
-      });
-      inp.addEventListener('keydown', (e) => {
-        if (e.key === 'Tab' && !e.shiftKey) {
-          e.preventDefault();
-          const next = allInputs[idx + 1];
-          if (next) next.focus(); else $('#geq-slot-insert').focus();
-        }
-        if (e.key === 'Tab' && e.shiftKey && idx > 0) {
-          e.preventDefault();
-          const prev = allInputs[idx - 1];
-          if (prev) prev.focus();
-        }
-        if (e.key === 'Enter') { e.preventDefault(); $('#geq-slot-insert').click(); }
-      });
-    });
-
-    updateSlotPreview();
-    allInputs[0]?.focus();
-
-    $('#geq-slot-insert').onclick = () => {
-      addVisualPart(struct.build(getValues()));
-      closeSlotEditor();
-    };
-  }
-
-  function closeSlotEditor() {
-    clearTimeout(slotDebounce);
-    $('#geq-slot-preview-img').removeAttribute('src');
-    slotEditor.style.display = 'none';
-    $('#geq-slot-fields').innerHTML = '';
-  }
-  $('#geq-slot-close').addEventListener('click', closeSlotEditor);
-
-  // ── Symbol group tabs ────────────────────────────────────
-  $$('.geq-sym-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const gid = tab.dataset.group;
-      $$('.geq-sym-tab').forEach(t => t.classList.toggle('geq-sym-tab-active', t.dataset.group === gid));
-      $$('.geq-sym-panel').forEach(p => p.classList.toggle('geq-sym-panel-active', p.dataset.group === gid));
-    });
-  });
-
-  // ── Symbol clicks ────────────────────────────────────────
-  $$('.geq-sym').forEach(btn => {
-    btn.addEventListener('click', () => addVisualPart(btn.dataset.latex));
-  });
-
-  // ── Add a piece to the visual equation ───────────────────
-  function addVisualPart(latex) {
-    visualParts.push(latex);
-    visualLatex = visualParts.join(' ');
-    renderEqDisplay();
-    schedulePreview();
-    updateUndoButtons();
-  }
-
-  // ── Undo last piece ───────────────────────────────────────
-  undoBtn.addEventListener('click', () => {
-    if (!visualParts.length) return;
-    visualParts.pop();
-    visualLatex = visualParts.join(' ');
-    renderEqDisplay();
-    schedulePreview();
-    updateUndoButtons();
-  });
-
-  // ── Clear all ─────────────────────────────────────────────
-  clearBtn.addEventListener('click', () => {
-    visualParts = [];
-    visualLatex = '';
-    renderEqDisplay();
-    schedulePreview();
-    updateUndoButtons();
-  });
-
-  function updateUndoButtons() {
-    const hasContent = visualParts.length > 0;
-    undoBtn.disabled = !hasContent;
-    clearBtn.disabled = !hasContent;
-  }
-
   // ── LaTeX input ───────────────────────────────────────────
   latexInput.addEventListener('input', () => {
     clearInsertError();
@@ -582,7 +414,6 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
     inFlight = true;
     modal.inert = true;
-    clearTimeout(slotDebounce);
     cancelPreview();
     clearInsertError();
     copyStatus.textContent = '';
@@ -610,15 +441,6 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   // ── Helpers ───────────────────────────────────────────────
   function getLatex() {
     return activeTab === 'visual' ? visualLatex.trim() : latexInput.value.trim();
-  }
-
-  function renderEqDisplay() {
-    if (!visualLatex.trim()) {
-      eqDisplay.innerHTML = `<span class="geq-eq-placeholder">Click structures &amp; symbols above to build your equation...</span>`;
-      return;
-    }
-    // Show rendered image — user never sees raw LaTeX
-    eqDisplay.innerHTML = `<img class="geq-visual-eq-img" src="${GEQ.buildSvgUrl(visualLatex)}" alt="equation" />`;
   }
 
   function showInsertError(msg) {
@@ -666,7 +488,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (!latex || inFlight) return;
 
     if (activeTab === 'visual') {
-      updateActions(true);
+      updateActions(visualReady && GEQ.validate(latex).valid);
       return;
     }
     if (!GEQ.validate(latex).valid) return;

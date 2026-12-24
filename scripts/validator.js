@@ -15,6 +15,9 @@ GEQ.validate = function validateLatex(latex) {
     }
 
     const s = latex.trim();
+    if (/\\placeholder\b/.test(s)) {
+        return { valid: false, error: 'Fill in the empty boxes in Visual before copying or inserting.', warnings };
+    }
 
     // ── 2. Unbalanced curly braces {} ─────────────────────────
     let depth = 0;
@@ -81,7 +84,8 @@ GEQ.validate = function validateLatex(latex) {
     const fracRe = /\\frac(?!\{[^}]*\}\{[^}]*\})/g;
     if (fracRe.test(s)) {
         // A crude check — warn if \frac isn't immediately followed by {}{} pattern
-        const fracSimple = /\\frac[^{]/.test(s) || /\\frac$/.test(s);
+        // MathLive also emits compact TeX such as \frac12.
+        const fracSimple = /\\frac(?![a-zA-Z]|\{|[0-9]{2})/.test(s);
         if (fracSimple) warnings.push('\\frac needs two arguments: \\frac{numerator}{denominator}');
     }
 

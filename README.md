@@ -4,7 +4,7 @@ Insert **LaTeX equations directly into Gmail emails** with a visual equation edi
 
 This Chrome extension adds a compact **∑** button to the Gmail compose action row. Hover over it to see **Insert equation**.
 
-The extension includes a **visual editor, symbol palette, LaTeX input mode, and live preview**.
+The extension includes an editable MathLive field, LaTeX input with a live preview, and a list of recent equations.
 
 Detailed usage instructions are available inside the extension popup.
 
@@ -25,7 +25,7 @@ Detailed usage instructions are available inside the extension popup.
 
 1. Open Gmail and click **Compose** (or reply to an email).
 2. Click **∑** near the formatting or attachment controls in the same draft.
-3. Build your equation using the visual editor or LaTeX mode.
+3. In **Visual**, type directly or choose **Fraction**, **Square root**, or **Power**. Press **Tab** to move to the next box and **→** to continue outside a structure. Use **LaTeX** to edit the source.
 4. Choose **Insert Equation** to paste the image at the cursor, or **Copy PNG** to put the image on your clipboard and keep the editor open.
 
 The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
@@ -40,8 +40,8 @@ Open **Recent** to reuse up to ten previously inserted equations. Choose **Clear
 
 ## How It Works
 
-- LaTeX equations are rendered using the **CodeCogs LaTeX engine**.
-- The equation is converted into an image.
+- **Visual** typesets the equation locally with bundled MathLive. The three templates above are the current Visual palette.
+- **LaTeX** and **Recent** can request previews from CodeCogs before insertion. Copy and Insert use CodeCogs to render the PNG.
 - The extension pastes the image into the selected draft. If it cannot confirm the paste, check the draft before retrying to avoid a duplicate.
 
 Recipients **do not need any extension** to view the equation.
@@ -53,6 +53,8 @@ See [Privacy](PRIVACY.md) for what is sent to CodeCogs and saved locally.
 Open [tests/phase2.html](tests/phase2.html) in Chrome to run the local regression tests.
 
 For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, intercepts Gmail and CodeCogs requests, and writes a test PNG to the browser clipboard.
+
+Run `node tests/phase4.cjs --mathlive` for Visual editing, tab switching, layout checks and a test-only local PNG export experiment. Set `GEQ_PREVIEW` to an existing directory to save the sample PNGs and editor screenshots.
 
 
 

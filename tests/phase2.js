@@ -323,10 +323,8 @@
     }
   });
 
-  await test('Closing cancels pending preview and slot work', async () => {
+  await test('Closing cancels pending preview work', async () => {
     GEQ.openModal(second, null);
-    $('.geq-struct-btn').click();
-    $('#geq-slot-0').dispatchEvent(new Event('input'));
     $('[data-tab="latex"]').click();
     $('#geq-latex-input').value = 'closed';
     $('#geq-latex-input').dispatchEvent(new Event('input'));
@@ -348,7 +346,11 @@
     assert($('#geq-recent-status').textContent.includes('unavailable'), 'Missing storage warning');
     await rejects(GEQ.clearHistory(), /unavailable/i);
     $('[data-tab="visual"]').click();
-    $('.geq-sym').click();
+    assert($('#geq-panel-visual').textContent.includes('LaTeX'), 'Missing frame fallback');
+    $('[data-tab="latex"]').click();
+    $('#geq-latex-input').value = 'x';
+    $('#geq-latex-input').dispatchEvent(new Event('input'));
+    await wait(700);
     assert(!$('#geq-insert').disabled && !$('#geq-copy').disabled, 'Storage failure blocked the editor');
   });
 

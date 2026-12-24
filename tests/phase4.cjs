@@ -117,7 +117,6 @@ async function run(context) {
     page.on('console', msg => {
       if (msg.type() === 'error') console.error(msg.text().slice(0, 300));
     });
-    await button.click();
     await require('./mathlive.cjs')(page);
     assert.deepEqual(errors, []);
     return;
@@ -200,6 +199,37 @@ async function run(context) {
   assert(await insert.isEnabled());
   console.log('PASS Denied clipboard write preserves input, draft and insertion');
   await key('Escape');
+
+  blockWrite = false;
+  await page.reload();
+  await button.click();
+  const frame = page.frameLocator('#geq-panel-visual iframe');
+  await frame.locator('#fraction').click();
+  await frame.locator('math-field:focus-within').waitFor();
+  await page.keyboard.type('x+1');
+  await key('Tab');
+  await page.keyboard.type('y');
+  assert.equal(await frame.locator('#source').textContent(), '\\frac{x+1}{y}');
+  await page.locator('#geq-copy:enabled').waitFor();
+  const beforeCopy = renders;
+  const pngRequest = page.waitForRequest(req => req.url().startsWith('https://latex.codecogs.com/png.image?'));
+  await copy.click();
+  assert(decodeURIComponent((await pngRequest).url()).endsWith('\\frac{x+1}{y}'));
+  await page.getByText('PNG copied to clipboard.', { exact: true }).waitFor();
+  assert.equal(await draft.innerHTML(), initial);
+  await insert.click();
+  await page.locator('#geq-overlay').waitFor({ state: 'detached' });
+  assert.equal(await draft.locator('img').count(), 1);
+  assert.equal(renders, beforeCopy + 1);
+  await button.click();
+  await recent.click();
+  await page.locator('.geq-recent-item').click();
+  assert.equal(await page.locator('#geq-latex-input').inputValue(), '\\frac{x+1}{y}');
+  await page.locator('[data-tab="visual"]').click();
+  await page.locator('#geq-insert:enabled').waitFor();
+  assert.equal(await frame.locator('#source').textContent(), '\\frac{x+1}{y}');
+  await key('Escape');
+  console.log('PASS Visual copy, cached insertion and Recent round trip');
 
   await page.goto(pathToFileURL(path.join(__dirname, 'phase2.html')).href);
   await page.waitForFunction(() => /All tests passed|failure\(s\)/.test(document.querySelector('#results').textContent), null, {timeout: 20000});
