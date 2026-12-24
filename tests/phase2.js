@@ -342,5 +342,44 @@
     }
   });
 
+  await test('Unavailable history storage leaves the editor usable', async () => {
+    GEQ.openModal(first, null);
+    $('[data-tab="recent"]').click();
+    assert($('#geq-recent-status').textContent.includes('unavailable'), 'Missing storage warning');
+    await rejects(GEQ.clearHistory(), /unavailable/i);
+    $('[data-tab="visual"]').click();
+    $('.geq-sym').click();
+    assert(!$('#geq-insert').disabled && !$('#geq-copy').disabled, 'Storage failure blocked the editor');
+  });
+
+  await test('Failed clear keeps entries and retry removes only geq_history', async () => {
+    const original = window.chrome;
+    const storage = { geq_history: ['x'], geq_modal_size: { width: 810 }, other: 42 };
+    let deny = true;
+    try {
+      window.chrome = { runtime: { id: 'test' }, storage: { local: {
+        get(defaults, callback) { callback({ ...defaults, ...storage }); },
+        set(prefs) { Object.assign(storage, prefs); },
+        async remove(key) {
+          if (deny) throw new Error('storage unavailable');
+          delete storage[key];
+        },
+      } } };
+      GEQ.openModal(first, null);
+      $('[data-tab="recent"]').click();
+      $('#geq-recent-clear').click();
+      await wait(0);
+      assert($('#geq-recent-status').textContent.includes('Could not clear'), 'Missing removal error');
+      assert($('.geq-recent-item') && !$('#geq-recent-clear').disabled, 'Cannot retry');
+      deny = false;
+      $('#geq-recent-clear').click();
+      await wait(0);
+      assert(!$('.geq-recent-item') && !('geq_history' in storage), 'History still present');
+      assert(storage.geq_modal_size.width === 810 && storage.other === 42, 'Preferences changed');
+    } finally {
+      window.chrome = original;
+    }
+  });
+
   output.textContent += failures ? failures + ' failure(s)' : 'All tests passed';
 })().catch(error => { document.querySelector('#results').textContent += error.stack; });

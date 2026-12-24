@@ -2,7 +2,7 @@
  * Depends on: data.js, validator.js, inserter.js (loaded before this) */
 window.GEQ = window.GEQ || {};
 
-GEQ.openModal = function (composeBody, savedRange) {
+GEQ.openModal = function (composeBody, savedRange, opener) {
   if (document.getElementById('geq-overlay')) return;
 
   const { SYMBOL_GROUPS, STRUCTURES } = GEQ;
@@ -12,6 +12,7 @@ GEQ.openModal = function (composeBody, savedRange) {
   overlay.id = 'geq-overlay';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-labelledby', 'geq-title');
 
   overlay.innerHTML = `
     <div id="geq-modal">
@@ -116,6 +117,7 @@ GEQ.openModal = function (composeBody, savedRange) {
 
       <!-- RECENT PANEL -->
       <div id="geq-panel-recent" class="geq-panel" style="display:none">
+        <div id="geq-recent-status" role="status" aria-atomic="true"></div>
         <div id="geq-recent-content"></div>
       </div>
 
@@ -132,6 +134,7 @@ GEQ.openModal = function (composeBody, savedRange) {
       </div>
 
       <div id="geq-insert-error" style="display:none" role="alert"></div>
+      <div id="geq-copy-status" role="status" aria-atomic="true"></div>
 
       <div id="geq-bottom-row">
         <div id="geq-size-row">
@@ -140,6 +143,7 @@ GEQ.openModal = function (composeBody, savedRange) {
           <span id="geq-size-val">22px</span>
         </div>
         <div id="geq-actions">
+          <button id="geq-copy" class="geq-btn-ghost" disabled>Copy PNG</button>
           <button id="geq-insert" class="geq-btn-primary" disabled>Insert Equation</button>
           <button id="geq-cancel" class="geq-btn-ghost">Cancel</button>
         </div>
@@ -156,6 +160,9 @@ GEQ.openModal = function (composeBody, savedRange) {
   let previewTimer = null;
   let slotDebounce = null;
   let inFlight = false;
+  let copying = false;
+  let ready = false;
+  let recentVersion = 0;
   let previewVersion = 0;
 
   const $ = (sel) => overlay.querySelector(sel);
@@ -165,6 +172,9 @@ GEQ.openModal = function (composeBody, savedRange) {
   const previewErr = $('#geq-preview-error');
   const hint = $('#geq-preview-hint');
   const insertBtn = $('#geq-insert');
+  const copyBtn = $('#geq-copy');
+  const copyStatus = $('#geq-copy-status');
+  const recentStatus = $('#geq-recent-status');
   const latexInput = $('#geq-latex-input');
   const eqDisplay = $('#geq-visual-eq-display');
   const slotEditor = $('#geq-slot-editor');
@@ -183,7 +193,7 @@ GEQ.openModal = function (composeBody, savedRange) {
   // Mirrors the one in inserter.js — needed here for size persistence
   function storageAvailable() {
     try {
-      return typeof chrome !== 'undefined' && !!chrome.storage && !!chrome.runtime.id;
+      return typeof chrome !== 'undefined' && !!chrome.storage?.local && !!chrome.runtime.id;
     } catch (_) { return false; }
   }
 
@@ -217,19 +227,34 @@ GEQ.openModal = function (composeBody, savedRange) {
   resizeObserver.observe(modal);
 
   // ── Close ────────────────────────────────────────────────
-  function closeModal() {
+  function closeModal(inserted = false) {
     if (inFlight) return;
     cancelPreview();
     clearTimeout(slotDebounce);
     clearTimeout(resizeSaveTimer);
-    document.removeEventListener('keydown', escHandler);
+    document.removeEventListener('keydown', handleKey, true);
     resizeObserver.disconnect();
     overlay.remove();
+    if (!inserted) opener?.focus({ preventScroll: true });
   }
-  const escHandler = (e) => { if (e.key === 'Escape') closeModal(); };
-  document.addEventListener('keydown', escHandler);
-  $('#geq-close').onclick = closeModal;
-  $('#geq-cancel').onclick = closeModal;
+  function handleKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeModal();
+    } else if (e.key === 'Tab') {
+      const first = $('#geq-close');
+      const last = $('#geq-cancel');
+      if (!overlay.contains(document.activeElement) ||
+          document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+  }
+  document.addEventListener('keydown', handleKey, true);
+  $('#geq-close').onclick = $('#geq-cancel').onclick = () => closeModal();
+  $('.geq-tab-active').focus();
   let mousedownOnOverlay = false;
   overlay.addEventListener('mousedown', (e) => { mousedownOnOverlay = e.target === overlay; });
   overlay.addEventListener('click', (e) => { if (e.target === overlay && mousedownOnOverlay) closeModal(); });
@@ -270,36 +295,30 @@ GEQ.openModal = function (composeBody, savedRange) {
   });
 
   // ── Recent panel ─────────────────────────────────────────
+  function showEmptyHistory() {
+    recentContent.innerHTML = `
+      <div class="geq-recent-empty">
+        <p>No recent equations yet.</p>
+        <p>Equations you insert will appear here.</p>
+      </div>`;
+  }
+
   function renderRecentPanel() {
+    const version = ++recentVersion;
+    recentStatus.textContent = '';
+    recentContent.replaceChildren();
     GEQ.loadHistory(({ ok, history }) => {
-      if (!overlay.isConnected || activeTab !== 'recent') return;
+      if (!overlay.isConnected || activeTab !== 'recent' || version !== recentVersion) return;
       if (!ok) {
-        recentContent.innerHTML = `
-          <div class="geq-recent-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f5c6c4" stroke-width="1.5">
-              <circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>
-            </svg>
-            <p>Storage permission missing.</p>
-            <p>Add <code style="font-size:11px;background:#f1f3f4;padding:1px 5px;border-radius:3px">"storage"</code> to <code style="font-size:11px;background:#f1f3f4;padding:1px 5px;border-radius:3px">permissions</code> in manifest.json, then reload the extension.</p>
-          </div>`;
+        recentStatus.textContent = 'History storage is unavailable. Reload Gmail and try again.';
         return;
       }
-      if (!history.length) {
-        recentContent.innerHTML = `
-          <div class="geq-recent-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#dadce0" stroke-width="1.5">
-              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-            </svg>
-            <p>No recent equations yet.</p>
-            <p>Equations you insert will appear here.</p>
-          </div>`;
-        return;
-      }
+      if (!history.length) return showEmptyHistory();
 
       recentContent.innerHTML = `
         <div class="geq-recent-header">
           <span class="geq-section-label" style="margin:0">Last ${history.length} equation${history.length > 1 ? 's' : ''}</span>
-          <button id="geq-recent-clear">Clear all</button>
+          <button id="geq-recent-clear">Clear recent equations</button>
         </div>
         <div class="geq-recent-list">
           ${history.map((latex, i) => {
@@ -317,9 +336,22 @@ GEQ.openModal = function (composeBody, savedRange) {
       }).join('')}
         </div>`;
 
-      $('#geq-recent-clear').addEventListener('click', () => {
-        if (typeof chrome !== 'undefined' && chrome.storage) chrome.storage.local.set({ geq_history: [] });
-        renderRecentPanel();
+      const clear = $('#geq-recent-clear');
+      clear.addEventListener('click', async () => {
+        clear.disabled = true;
+        recentStatus.textContent = 'Clearing recent equations…';
+        try {
+          await GEQ.clearHistory();
+          if (!clear.isConnected || version !== recentVersion) return;
+          showEmptyHistory();
+          recentStatus.textContent = 'Recent equations cleared.';
+          if (activeTab === 'recent') $('[data-tab="recent"]').focus();
+        } catch (error) {
+          if (!clear.isConnected || version !== recentVersion) return;
+          recentStatus.textContent = error.message;
+          clear.disabled = false;
+          if (activeTab === 'recent') clear.focus();
+        }
       });
 
       recentContent.querySelectorAll('.geq-recent-item').forEach(btn => {
@@ -379,7 +411,7 @@ GEQ.openModal = function (composeBody, savedRange) {
           const next = allInputs[idx + 1];
           if (next) next.focus(); else $('#geq-slot-insert').focus();
         }
-        if (e.key === 'Tab' && e.shiftKey) {
+        if (e.key === 'Tab' && e.shiftKey && idx > 0) {
           e.preventDefault();
           const prev = allInputs[idx - 1];
           if (prev) prev.focus();
@@ -467,6 +499,33 @@ GEQ.openModal = function (composeBody, savedRange) {
     if (previewImg.style.display !== 'none') previewImg.style.height = currentSize + 'px';
   });
 
+  function updateActions(canUse = ready) {
+    ready = canUse;
+    copyBtn.disabled = insertBtn.disabled = !ready || copying || inFlight;
+  }
+
+  copyBtn.addEventListener('click', async () => {
+    if (copyBtn.disabled || !overlay.isConnected) return;
+    const version = previewVersion;
+    copying = true;
+    updateActions();
+    copyStatus.textContent = 'Copying PNG…';
+    try {
+      await GEQ.copyPng(getLatex());
+      if (overlay.isConnected && version === previewVersion) {
+        copyStatus.textContent = 'PNG copied to clipboard.';
+      }
+    } catch (error) {
+      if (overlay.isConnected && version === previewVersion) {
+        copyStatus.textContent = error.message;
+      }
+    } finally {
+      copying = false;
+      updateActions();
+      if (overlay.isConnected && document.activeElement === document.body) copyBtn.focus();
+    }
+  });
+
   // ── Insert ────────────────────────────────────────────────
   insertBtn.addEventListener('click', async () => {
     if (inFlight || insertBtn.disabled || !overlay.isConnected) return;
@@ -478,7 +537,8 @@ GEQ.openModal = function (composeBody, savedRange) {
     clearTimeout(slotDebounce);
     cancelPreview();
     clearInsertError();
-    insertBtn.disabled = true;
+    copyStatus.textContent = '';
+    updateActions();
     insertBtn.innerHTML = `
       <svg style="animation:geq-spin 0.7s linear infinite;vertical-align:middle;margin-right:5px"
            width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
@@ -488,12 +548,12 @@ GEQ.openModal = function (composeBody, savedRange) {
     try {
       await GEQ.doInsert(latex, composeBody, savedRange, currentSize);
       inFlight = false;
-      closeModal();
+      closeModal(true);
     } catch (err) {
       inFlight = false;
       modal.inert = false;
       showInsertError(err.message || 'Insert failed — check your connection and try again.');
-      insertBtn.disabled = false;
+      updateActions();
       insertBtn.textContent = 'Insert Equation';
       insertBtn.focus();
     }
@@ -548,7 +608,8 @@ GEQ.openModal = function (composeBody, savedRange) {
 
   function schedulePreview() {
     cancelPreview();
-    insertBtn.disabled = true;
+    copyStatus.textContent = '';
+    updateActions(false);
     previewImg.style.display = 'none';
     previewImg.removeAttribute('src');
     previewErr.style.display = 'none';
@@ -557,7 +618,7 @@ GEQ.openModal = function (composeBody, savedRange) {
     if (!latex || inFlight) return;
 
     if (activeTab === 'visual') {
-      insertBtn.disabled = false;
+      updateActions(true);
       return;
     }
     if (!GEQ.validate(latex).valid) return;
@@ -578,14 +639,14 @@ GEQ.openModal = function (composeBody, savedRange) {
       previewImg.style.height = currentSize + 'px';
       previewImg.style.display = 'block';
       previewErr.style.display = 'none';
-      insertBtn.disabled = false;
+      updateActions(true);
     };
     previewImg.onerror = () => {
       if (!current()) return;
       previewImg.style.display = 'none';
       previewErr.style.display = 'block';
       previewErr.textContent = 'Warning: Could not render — check your LaTeX syntax.';
-      insertBtn.disabled = true;
+      updateActions(false);
     };
     previewImg.src = GEQ.buildSvgUrl(latex);
   }

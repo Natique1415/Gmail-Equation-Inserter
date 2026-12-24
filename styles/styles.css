@@ -3,42 +3,55 @@
    ============================================================ */
 
 /* ── Toolbar button ─────────────────────────────────────── */
-.geq-toolbar-btn {
+.geq-toolbar-cell {
+  width: 30px;
+  padding: 0;
+  vertical-align: middle;
+}
+
+button.geq-toolbar-btn {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  vertical-align: middle;
+  flex: 0 0 28px;
+  box-sizing: border-box;
+  width: 28px;
   height: 28px;
-  padding: 0 10px 0 7px;
-  border-radius: 14px;
-  margin: 0 3px;
+  padding: 0;
+  border-radius: 50%;
+  margin: 0 1px;
   cursor: pointer;
-  color: #1a73e8;
-  background: #e8f0fe;
-  border: 1.5px solid #c5d8fc;
-  transition: background 0.15s, box-shadow 0.15s;
+  color: #444746;
+  background: transparent;
+  border: 0;
+  font: 600 19px/1 Georgia, serif;
   user-select: none;
 }
 
-.geq-toolbar-btn:hover {
-  background: #d2e3fc;
-  box-shadow: 0 1px 4px rgba(26, 115, 232, 0.2);
+button.geq-toolbar-btn:hover {
+  background: #e8f0fe;
+  color: #0b57d0;
 }
 
-.geq-btn-sigma {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 17px;
-  font-weight: bold;
-  line-height: 1;
-  color: #1a73e8;
-  margin-top: -1px;
+button.geq-toolbar-btn:focus-visible,
+#geq-overlay button:focus-visible {
+  outline: 2px solid #0b57d0;
+  outline-offset: 2px;
 }
 
-.geq-btn-label {
-  font-family: 'Google Sans', Roboto, sans-serif;
-  font-size: 12px;
-  font-weight: 600;
-  color: #1a73e8;
-  white-space: nowrap;
+.geq-toolbar-warning {
+  position: absolute;
+  bottom: 100%;
+  inset-inline-start: 0;
+  background: #303134;
+  color: white;
+  font: 13px/1.4 Arial, sans-serif;
+  white-space: normal;
+  width: 230px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  z-index: 2;
 }
 
 /* ── Overlay ─────────────────────────────────────────────── */
@@ -71,8 +84,8 @@
   border-radius: 16px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2), 0 4px 16px rgba(0, 0, 0, 0.08);
   width: 1060px;
-  min-width: 420px;
-  min-height: 600px;
+  min-width: min(420px, 100vw - 32px);
+  min-height: min(600px, 100vh - 48px);
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 48px);
   overflow-y: auto;
@@ -712,7 +725,38 @@
 /* ── Action buttons ──────────────────────────────────────── */
 #geq-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+#geq-copy {
+  color: #0b57d0;
+  border-color: #b6cbef;
+  font-weight: 600;
+}
+
+#geq-copy:disabled,
+#geq-recent-clear:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+#geq-copy-status:not(:empty),
+#geq-recent-status:not(:empty) {
+  padding: 9px 12px;
+  background: #e8f0fe;
+  color: #174ea6;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#geq-copy-status {
+  margin: 0 20px;
+}
+
+#geq-recent-status:not(:empty) {
+  margin-bottom: 10px;
 }
 
 .geq-btn-primary {
@@ -802,10 +846,10 @@
 #geq-recent-clear {
   border: none;
   background: none;
-  font-size: 11px;
-  color: #9aa0a6;
+  font-size: 13px;
+  color: #b3261e;
   cursor: pointer;
-  padding: 2px 8px;
+  padding: 7px 8px;
   border-radius: 4px;
   transition: background 0.15s, color 0.15s;
 }

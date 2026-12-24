@@ -1,14 +1,4 @@
-/* content.js — Entry point: observes Gmail for compose windows, injects toolbar button.
- * All heavy logic lives in modules/ loaded before this file.
- *
- * RESILIENCE STRATEGY
- * Gmail minifies and rotates its internal CSS class names (e.g. .aDh) on every
- * deploy.  Rather than betting everything on one class, we try three layers:
- *   1. Known class selectors (updated as Gmail changes)
- *   2. Stable attribute / ARIA selectors that Gmail has kept consistent longer
- *   3. Structural proximity: walk up from any [contenteditable] compose body
- *      and find the nearest sibling toolbar-like container
- */
+/* content.js — Keep one equation button in each Gmail compose action row. */
 (function () {
   'use strict';
 
@@ -18,82 +8,70 @@
   GEQ.escapeAttr = (s) => s.replace(/"/g, '&quot;');
   GEQ.escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-  // ── Toolbar detection ─────────────────────────────────────
-  // Layer 1: Known Gmail class names, in priority order.
-  // Add new ones here whenever Gmail rotates them — old ones
-  // harmlessly return 0 results and the next selector is tried.
-  const CLASS_SELECTORS = ['.aDh', '.btC', '.aX2', '.gU.Up'];
   const COMPOSE_ROOT = '[role="dialog"], .T-I-KE, .AD';
-
-  // Layer 2: Stable attribute selectors Gmail has kept for years.
-  const ATTR_SELECTORS = [
-    '[data-tooltip="Formatting options"]',
-    '[aria-label="Formatting options"]',
-    '[role="toolbar"]',
+  const ACTIONS = [
+    '[aria-label^="Formatting options" i], [data-tooltip^="Formatting options" i]',
+    '[aria-label^="Attach files" i], [data-tooltip^="Attach files" i]',
+    '[aria-label^="Insert link" i], [data-tooltip^="Insert link" i]',
   ];
+  const buttons = new WeakMap();
 
-  function findComposeToolbars() {
-    // Try class names first (fastest)
-    for (const sel of CLASS_SELECTORS) {
-      const matches = filterToComposeContext(document.querySelectorAll(sel));
-      if (matches.length) return matches;
-    }
-
-    // Try attribute selectors
-    for (const sel of ATTR_SELECTORS) {
-      const matches = filterToComposeContext(document.querySelectorAll(sel));
-      if (matches.length) return matches;
-    }
-
-    // Layer 3: Structural proximity fallback.
-    // Every Gmail compose editor is a [contenteditable="true"] div.
-    // The formatting toolbar is always a sibling or nearby cousin in the
-    // same compose container.  We look for the nearest element that:
-    //   * contains at least 3 direct button/div[role=button] children
-    //     (that's what a toolbar looks like structurally)
-    //   * sits inside the same compose dialog as the editor
-    return findByProximity();
-  }
-
-  // Keep only elements that live inside a genuine compose window.
-  // .nH is Gmail's full-page shell — too broad, causes button to appear
-  // in the inbox toolbar and email hover actions. Only use compose-specific
-  // containers: [role="dialog"] (popup compose), .T-I-KE, .AD (full-screen).
-  function filterToComposeContext(nodeList) {
-    return Array.from(nodeList).filter(
-      (el) => !!el.closest(COMPOSE_ROOT)
+  function findAction(root) {
+    // .aDh can wrap the entire footer table. Place the button next to a
+    // control inside its action row, never after the table or inside a button.
+    const local = selector => Array.from(root.querySelectorAll(selector)).find(el =>
+      el.closest(COMPOSE_ROOT) === root &&
+      !el.closest('[contenteditable="true"], [hidden], [aria-hidden="true"], .geq-toolbar-btn')
     );
+    for (const selector of ACTIONS) {
+      const control = local(selector);
+      if (control) return control.closest('button, [role="button"]') || control;
+    }
+    // Non-English Gmail: use the action group rather than tooltip text.
+    if (!local('.aDh, .btC') && !root.querySelector('[contenteditable="true"]')) return null;
+    return local('.aDh .aA[role="button"], .aDh .aX2 [role="button"]') ||
+      local('.btC [role="button"], [role="toolbar"] [role="button"], [role="toolbar"] button');
   }
 
-  function findByProximity() {
-    const results = [];
-    document.querySelectorAll('[contenteditable="true"]').forEach((editor) => {
-      // Walk up to the closest compose wrapper
-      const wrapper = editor.closest(COMPOSE_ROOT);
-      if (!wrapper) return;
-
-      // A toolbar has several direct actionable children
-      wrapper.querySelectorAll('div, span').forEach((candidate) => {
-        if (results.includes(candidate)) return;
-        const actionable = candidate.querySelectorAll(
-          ':scope > [role="button"], :scope > button'
-        );
-        if (actionable.length >= 3 && candidate !== wrapper) {
-          results.push(candidate);
-        }
-      });
-    });
-    return results;
+  function placeButton(anchor, btn) {
+    // When each native control has a table cell, adding a sibling inside
+    // a narrow cell would stack the two controls vertically.
+    const cell = anchor.closest('td, th');
+    const oldCell = btn.closest('.geq-toolbar-cell');
+    if (cell && cell.parentElement.cells?.length > 1 &&
+        cell.querySelectorAll('button:not(.geq-toolbar-btn), [role="button"]').length <= 1) {
+      if (oldCell && cell.nextElementSibling === oldCell) return;
+      const slot = oldCell || document.createElement('td');
+      slot.className = 'geq-toolbar-cell';
+      slot.append(btn);
+      cell.after(slot);
+      return;
+    }
+    if (cell === anchor) {
+      if (btn.parentElement !== cell) cell.append(btn);
+    } else if (anchor.nextElementSibling !== btn) {
+      anchor.after(btn);
+    }
+    oldCell?.remove();
   }
-
-  // ── Toolbar injection ─────────────────────────────────────
-  const injected = new WeakSet();
 
   function injectButtons() {
-    findComposeToolbars().forEach((toolbar) => {
-      if (injected.has(toolbar)) return;
-      injected.add(toolbar);
-      addEquationButton(toolbar);
+    document.querySelectorAll(COMPOSE_ROOT).forEach(root => {
+      if (root.id === 'geq-overlay') return;
+      const anchor = findAction(root);
+      if (!anchor) return;
+      let btn = buttons.get(root);
+      if (!btn) {
+        btn = createEquationButton();
+        buttons.set(root, btn);
+      }
+      // Gmail may clone the row on maximize. Clones lose event listeners.
+      for (const other of root.querySelectorAll('.geq-toolbar-btn')) {
+        if (other !== btn && other.closest(COMPOSE_ROOT) === root) {
+          (other.closest('.geq-toolbar-cell') || other).remove();
+        }
+      }
+      placeButton(anchor, btn);
     });
   }
 
@@ -117,19 +95,19 @@
     return { body, range: selected ? range.cloneRange() : null };
   }
 
-  function addEquationButton(toolbar) {
-    const btn = document.createElement('div');
+  function createEquationButton() {
+    const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'geq-toolbar-btn';
-    btn.setAttribute('role', 'button');
-    btn.setAttribute('tabindex', '0');
+    btn.title = 'Insert equation';
     btn.setAttribute('aria-label', 'Insert equation');
-    btn.innerHTML = `
-      <span class="geq-btn-sigma">∑</span>
-      <span class="geq-btn-label">Insert Equation</span>`;
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.textContent = '∑';
 
     // Keep the editor's selection intact when the mouse presses the button.
     btn.addEventListener('mousedown', e => e.preventDefault());
     const warning = document.createElement('span');
+    warning.className = 'geq-toolbar-warning';
     warning.setAttribute('role', 'alert');
     warning.textContent = 'Click inside the message body, then try Insert Equation again.';
     let warningTimer;
@@ -139,20 +117,16 @@
 
       clearTimeout(warningTimer);
       warning.remove();
-      const draft = resolveDraft(toolbar);
+      const draft = resolveDraft(btn);
       if (!draft) {
         btn.after(warning);
         warningTimer = setTimeout(() => warning.remove(), 6000);
         return;
       }
-      GEQ.openModal(draft.body, draft.range);
+      GEQ.openModal(draft.body, draft.range, btn);
     });
 
-    btn.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') btn.click();
-    });
-
-    toolbar.appendChild(btn);
+    return btn;
   }
 
   // ── Debounced MutationObserver ────────────────────────────

@@ -2,7 +2,7 @@
 
 Insert **LaTeX equations directly into Gmail emails** with a visual equation editor.
 
-This Chrome extension adds a **∑ Insert Equation** button to the Gmail compose toolbar, allowing you to quickly create and insert mathematical equations into your emails.
+This Chrome extension adds a compact **∑** button to the Gmail compose action row. Hover over it to see **Insert equation**.
 
 The extension includes a **visual editor, symbol palette, LaTeX input mode, and live preview**.
 
@@ -24,11 +24,17 @@ Detailed usage instructions are available inside the extension popup.
 ## Usage
 
 1. Open Gmail and click **Compose** (or reply to an email).
-2. Click the **∑ Insert Equation** button in the formatting toolbar.
+2. Click **∑** near the formatting or attachment controls in the same draft.
 3. Build your equation using the visual editor or LaTeX mode.
-4. Click **Insert Equation**.
+4. Choose **Insert Equation** to paste the image at the cursor, or **Copy PNG** to put the image on your clipboard and keep the editor open.
 
-The equation will appear **inline inside your email**.
+The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
+
+Use **Tab** and **Shift+Tab** to move between controls and **Enter** or **Space** to activate a button. **Escape** closes the editor.
+
+### Recent equations
+
+Open **Recent** to reuse up to ten previously inserted equations. Choose **Clear recent equations** to delete the saved list for this Chrome profile. Your current equation, drafts and editor size stay intact. If storage is unavailable, reload Gmail and try again.
 
 ---
 
@@ -36,11 +42,17 @@ The equation will appear **inline inside your email**.
 
 - LaTeX equations are rendered using the **CodeCogs LaTeX engine**.
 - The equation is converted into an image.
-- The extension inserts the image using Gmail’s **paste pipeline**, ensuring the equation is delivered correctly to recipients.
+- The extension pastes the image into the selected draft. If it cannot confirm the paste, check the draft before retrying to avoid a duplicate.
 
 Recipients **do not need any extension** to view the equation.
 
-* Note: You can see the extension working in the screenshots inside the `screenshots` folder.
+See [Privacy](PRIVACY.md) for what is sent to CodeCogs and saved locally.
+
+## Tests
+
+Open [tests/phase2.html](tests/phase2.html) in Chrome to run the local regression tests.
+
+For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, intercepts Gmail and CodeCogs requests, and writes a test PNG to the browser clipboard.
 
 
 

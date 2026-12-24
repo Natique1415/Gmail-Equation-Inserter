@@ -86,6 +86,27 @@
         return rendered;
     }
 
+    GEQ.copyPng = async function (latex) {
+        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+            throw new Error("PNG copying is unavailable. Open Gmail in Chrome and try again.");
+        }
+        // Start the write within the click. Chrome can await the image while
+        // rendering finishes, even if the user activation expires meanwhile.
+        const png = renderPng(latex).then(rendered => rendered.blob);
+        let renderError;
+        // A denied write can settle before the browser consumes the PNG.
+        png.catch(error => { renderError = error; });
+        try {
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        } catch (error) {
+            if (renderError) throw renderError;
+            if (error.name === "NotAllowedError") {
+                throw new Error("Chrome blocked copying. Allow clipboard access for Gmail and try again.");
+            }
+            throw new Error("Could not copy the PNG. Keep this tab in focus and try again.");
+        }
+    };
+
     /* ------------------------------------------------------------
        Equation history  (persisted via chrome.storage.local)
        Requires  "storage"  permission in manifest.json.
@@ -101,7 +122,7 @@
         try {
             return (
                 typeof chrome !== "undefined" &&
-                !!chrome.storage &&
+                !!chrome.storage?.local &&
                 !!chrome.runtime.id  // becomes undefined when context is invalidated
             );
         } catch (_) {
@@ -127,6 +148,15 @@
             });
         } catch (err) {
             console.warn("[GEQ] saveToHistory threw — extension context likely invalidated. Reload the Gmail tab.", err.message);
+        }
+    };
+
+    GEQ.clearHistory = async function () {
+        if (!storageAvailable()) throw new Error("History storage is unavailable. Reload Gmail and try again.");
+        try {
+            await chrome.storage.local.remove(HISTORY_KEY);
+        } catch {
+            throw new Error("Could not clear recent equations. Reload Gmail and try again.");
         }
     };
 
