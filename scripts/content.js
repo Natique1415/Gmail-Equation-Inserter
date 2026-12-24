@@ -23,6 +23,7 @@
   // Add new ones here whenever Gmail rotates them — old ones
   // harmlessly return 0 results and the next selector is tried.
   const CLASS_SELECTORS = ['.aDh', '.btC', '.aX2', '.gU.Up'];
+  const COMPOSE_ROOT = '[role="dialog"], .T-I-KE, .AD';
 
   // Layer 2: Stable attribute selectors Gmail has kept for years.
   const ATTR_SELECTORS = [
@@ -60,7 +61,7 @@
   // containers: [role="dialog"] (popup compose), .T-I-KE, .AD (full-screen).
   function filterToComposeContext(nodeList) {
     return Array.from(nodeList).filter(
-      (el) => !!el.closest('[role="dialog"], .T-I-KE, .AD')
+      (el) => !!el.closest(COMPOSE_ROOT)
     );
   }
 
@@ -68,7 +69,7 @@
     const results = [];
     document.querySelectorAll('[contenteditable="true"]').forEach((editor) => {
       // Walk up to the closest compose wrapper
-      const wrapper = editor.closest('[role="dialog"], .T-I-KE, .AD');
+      const wrapper = editor.closest(COMPOSE_ROOT);
       if (!wrapper) return;
 
       // A toolbar has several direct actionable children
@@ -96,6 +97,26 @@
     });
   }
 
+  function resolveDraft(toolbar) {
+    const root = toolbar.closest(COMPOSE_ROOT);
+    if (!root?.isConnected) return null;
+
+    // Ignore nested dialogs and editable descendants such as signature fields.
+    const editors = Array.from(root.querySelectorAll('[contenteditable="true"]')).filter(
+      el => el.closest(COMPOSE_ROOT) === root &&
+        !el.parentElement.closest('[contenteditable="true"]') &&
+        !el.closest('[hidden], [aria-hidden="true"], [role="combobox"], .gmail_signature, .gmail_quote')
+    );
+    const bodies = editors.filter(el => el.matches('.Am.Al.editable, [g_editable="true"]'));
+    const candidates = bodies.length ? bodies : editors;
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    const selected = range && candidates.find(el => el.contains(range.commonAncestorContainer));
+    const body = selected || (candidates.length === 1 && candidates[0]);
+    if (!body) return null;
+    return { body, range: selected ? range.cloneRange() : null };
+  }
+
   function addEquationButton(toolbar) {
     const btn = document.createElement('div');
     btn.className = 'geq-toolbar-btn';
@@ -106,23 +127,25 @@
       <span class="geq-btn-sigma">∑</span>
       <span class="geq-btn-label">Insert Equation</span>`;
 
+    // Keep the editor's selection intact when the mouse presses the button.
+    btn.addEventListener('mousedown', e => e.preventDefault());
+    const warning = document.createElement('span');
+    warning.setAttribute('role', 'alert');
+    warning.textContent = 'Click inside the message body, then try Insert Equation again.';
+    let warningTimer;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       e.preventDefault();
 
-      const composeRoot = toolbar.closest('.T-I-KE, .AD, [role="dialog"]');
-      const composeBody =
-        (composeRoot && composeRoot.querySelector('[contenteditable="true"]')) ||
-        document.querySelector('.Am.Al.editable[contenteditable="true"]');
-
-      // Capture cursor position NOW — before the modal steals focus
-      let savedRange = null;
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        savedRange = sel.getRangeAt(0).cloneRange();
+      clearTimeout(warningTimer);
+      warning.remove();
+      const draft = resolveDraft(toolbar);
+      if (!draft) {
+        btn.after(warning);
+        warningTimer = setTimeout(() => warning.remove(), 6000);
+        return;
       }
-
-      GEQ.openModal(composeBody, savedRange);
+      GEQ.openModal(draft.body, draft.range);
     });
 
     btn.addEventListener('keydown', (e) => {

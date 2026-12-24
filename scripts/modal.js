@@ -3,7 +3,7 @@
 window.GEQ = window.GEQ || {};
 
 GEQ.openModal = function (composeBody, savedRange) {
-  document.getElementById('geq-overlay')?.remove();
+  if (document.getElementById('geq-overlay')) return;
 
   const { SYMBOL_GROUPS, STRUCTURES } = GEQ;
   const { escapeAttr, escapeHtml } = GEQ;
@@ -155,11 +155,13 @@ GEQ.openModal = function (composeBody, savedRange) {
   let currentSize = 22;
   let previewTimer = null;
   let slotDebounce = null;
+  let inFlight = false;
+  let previewVersion = 0;
 
   const $ = (sel) => overlay.querySelector(sel);
   const $$ = (sel) => overlay.querySelectorAll(sel);
 
-  const previewImg = $('#geq-preview-img');
+  let previewImg = $('#geq-preview-img');
   const previewErr = $('#geq-preview-error');
   const hint = $('#geq-preview-hint');
   const insertBtn = $('#geq-insert');
@@ -216,6 +218,10 @@ GEQ.openModal = function (composeBody, savedRange) {
 
   // ── Close ────────────────────────────────────────────────
   function closeModal() {
+    if (inFlight) return;
+    cancelPreview();
+    clearTimeout(slotDebounce);
+    clearTimeout(resizeSaveTimer);
     document.removeEventListener('keydown', escHandler);
     resizeObserver.disconnect();
     overlay.remove();
@@ -226,14 +232,14 @@ GEQ.openModal = function (composeBody, savedRange) {
   $('#geq-cancel').onclick = closeModal;
   let mousedownOnOverlay = false;
   overlay.addEventListener('mousedown', (e) => { mousedownOnOverlay = e.target === overlay; });
-  document.addEventListener('mouseup', () => { mousedownOnOverlay = false; }, { capture: true });
   overlay.addEventListener('click', (e) => { if (e.target === overlay && mousedownOnOverlay) closeModal(); });
 
   // ── Mode tabs ────────────────────────────────────────────
   $$('.geq-tab').forEach(tab => {
     tab.addEventListener('click', () => {
       const name = tab.dataset.tab;
-      if (name === activeTab) return;
+      if (name === activeTab || inFlight) return;
+      if (activeTab === 'visual') latexInput.value = visualLatex;
       activeTab = name;
 
       $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
@@ -245,21 +251,20 @@ GEQ.openModal = function (composeBody, savedRange) {
       previewSection.style.display = name === 'visual' ? 'none' : '';
 
       // Sync latex <-> visual on switch
-      if (name === 'latex' && visualLatex) latexInput.value = visualLatex;
-      if (name === 'visual' && latexInput.value.trim()) {
+      if (name === 'latex') showValidation(latexInput.value.trim());
+      if (name === 'visual') {
         const incoming = latexInput.value.trim();
         if (incoming !== visualLatex) {
-          visualParts = [incoming];
+          visualParts = incoming ? [incoming] : [];
           visualLatex = incoming;
           renderEqDisplay();
           updateUndoButtons();
         }
       }
 
-      if (name === 'recent') { renderRecentPanel(); return; }
-
       clearInsertError();
       schedulePreview();
+      if (name === 'recent') renderRecentPanel();
       if (name === 'latex') latexInput.focus();
     });
   });
@@ -267,6 +272,7 @@ GEQ.openModal = function (composeBody, savedRange) {
   // ── Recent panel ─────────────────────────────────────────
   function renderRecentPanel() {
     GEQ.loadHistory(({ ok, history }) => {
+      if (!overlay.isConnected || activeTab !== 'recent') return;
       if (!ok) {
         recentContent.innerHTML = `
           <div class="geq-recent-empty">
@@ -341,6 +347,7 @@ GEQ.openModal = function (composeBody, savedRange) {
   });
 
   function openSlotEditor(struct) {
+    clearTimeout(slotDebounce);
     slotEditor.style.display = 'block';
     $('#geq-slot-title').textContent = struct.label;
 
@@ -382,7 +389,7 @@ GEQ.openModal = function (composeBody, savedRange) {
     });
 
     updateSlotPreview();
-    setTimeout(() => $(`#geq-slot-0`)?.focus(), 50);
+    allInputs[0]?.focus();
 
     $('#geq-slot-insert').onclick = () => {
       addVisualPart(struct.build(getValues()));
@@ -391,6 +398,8 @@ GEQ.openModal = function (composeBody, savedRange) {
   }
 
   function closeSlotEditor() {
+    clearTimeout(slotDebounce);
+    $('#geq-slot-preview-img').removeAttribute('src');
     slotEditor.style.display = 'none';
     $('#geq-slot-fields').innerHTML = '';
   }
@@ -460,9 +469,14 @@ GEQ.openModal = function (composeBody, savedRange) {
 
   // ── Insert ────────────────────────────────────────────────
   insertBtn.addEventListener('click', async () => {
+    if (inFlight || insertBtn.disabled || !overlay.isConnected) return;
     const latex = getLatex();
     if (!latex) return;
 
+    inFlight = true;
+    modal.inert = true;
+    clearTimeout(slotDebounce);
+    cancelPreview();
     clearInsertError();
     insertBtn.disabled = true;
     insertBtn.innerHTML = `
@@ -471,22 +485,23 @@ GEQ.openModal = function (composeBody, savedRange) {
         <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
       </svg>Inserting...`;
 
-    document.removeEventListener('keydown', escHandler);
-
     try {
       await GEQ.doInsert(latex, composeBody, savedRange, currentSize);
-      overlay.remove();
+      inFlight = false;
+      closeModal();
     } catch (err) {
+      inFlight = false;
+      modal.inert = false;
       showInsertError(err.message || 'Insert failed — check your connection and try again.');
       insertBtn.disabled = false;
       insertBtn.textContent = 'Insert Equation';
-      document.addEventListener('keydown', escHandler);
+      insertBtn.focus();
     }
   });
 
   // ── Helpers ───────────────────────────────────────────────
   function getLatex() {
-    return activeTab === 'latex' ? latexInput.value.trim() : visualLatex.trim();
+    return activeTab === 'visual' ? visualLatex.trim() : latexInput.value.trim();
   }
 
   function renderEqDisplay() {
@@ -525,53 +540,53 @@ GEQ.openModal = function (composeBody, savedRange) {
     }
   }
 
-  function schedulePreview() {
+  function cancelPreview() {
     clearTimeout(previewTimer);
-    previewTimer = setTimeout(updatePreview, 600);
+    previewVersion++;
+    previewImg.onload = previewImg.onerror = null;
   }
 
-  function updatePreview() {
-    const latex = getLatex();
-    hint.style.display = 'none';
+  function schedulePreview() {
+    cancelPreview();
+    insertBtn.disabled = true;
+    previewImg.style.display = 'none';
+    previewImg.removeAttribute('src');
     previewErr.style.display = 'none';
+    const latex = getLatex();
+    hint.style.display = latex ? 'none' : 'block';
+    if (!latex || inFlight) return;
 
-    if (!latex) {
-      previewImg.style.display = 'none';
-      hint.style.display = 'block';
-      insertBtn.disabled = true;
-      return;
-    }
-
-    if (activeTab === 'latex') {
-      const result = GEQ.validate(latex);
-      if (!result.valid) {
-        previewImg.style.display = 'none';
-        previewErr.style.display = 'block';
-        previewErr.textContent = 'Warning: ' + result.error;
-        insertBtn.disabled = true;
-        return;
-      }
-    }
-
-    // Visual tab — enable insert as soon as there's any content
     if (activeTab === 'visual') {
       insertBtn.disabled = false;
       return;
     }
+    if (!GEQ.validate(latex).valid) return;
+    const version = previewVersion;
+    previewTimer = setTimeout(() => updatePreview(latex, version), 600);
+  }
 
-    const url = GEQ.buildSvgUrl(latex);
+  function updatePreview(latex, version) {
+    const current = () => overlay.isConnected && !inFlight && version === previewVersion;
+    if (!current()) return;
+    // Give each request its own event target. A late event from the old
+    // image must never run the new image's handlers.
+    const next = previewImg.cloneNode(false);
+    previewImg.replaceWith(next);
+    previewImg = next;
     previewImg.onload = () => {
+      if (!current()) return;
       previewImg.style.height = currentSize + 'px';
       previewImg.style.display = 'block';
       previewErr.style.display = 'none';
       insertBtn.disabled = false;
     };
     previewImg.onerror = () => {
+      if (!current()) return;
       previewImg.style.display = 'none';
       previewErr.style.display = 'block';
       previewErr.textContent = 'Warning: Could not render — check your LaTeX syntax.';
       insertBtn.disabled = true;
     };
-    previewImg.src = url;
+    previewImg.src = GEQ.buildSvgUrl(latex);
   }
 };

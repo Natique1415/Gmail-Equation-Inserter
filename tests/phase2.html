@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src data:; img-src data: blob:">
+<title>Insertion and preview regression tests</title>
+<p>Open this file in Chromium. Tests use local drafts and a generated PNG.</p>
+<pre id="results"></pre>
+<div id="fixture">
+  <div role="dialog"><div contenteditable="true" class="Am Al editable">One</div><div class="aDh"></div></div>
+  <div role="dialog"><div contenteditable="true" class="Am Al editable">Two</div><div class="aDh"></div></div>
+  <div role="dialog"><div class="aDh"></div></div>
+</div>
+<script src="../scripts/data.js"></script>
+<script src="../scripts/validator.js"></script>
+<script src="../scripts/inserter.js"></script>
+<script src="../scripts/modal.js"></script>
+<script src="../scripts/content.js"></script>
+<script src="phase2.js"></script>
