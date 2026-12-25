@@ -1,72 +1,115 @@
 # Gmail Equation Inserter
 
-Insert **LaTeX equations directly into Gmail emails** with a visual equation editor.
+Build an equation in a Gmail draft and insert it at the cursor as a PNG. Choose a structure and fill in the boxes, or type LaTeX directly. The Chrome extension renders the equation locally with bundled MathLive and fonts.
 
-This Chrome extension adds a compact **∑** button to the Gmail compose action row. Hover over it to see **Insert equation**.
+[Install](#install-in-chrome) · [Try a fraction](#try-a-fraction) · [Troubleshooting](#troubleshooting) · [Privacy](PRIVACY.md) · [Tests](#tests)
 
-The extension includes an editable MathLive field, LaTeX input with a live preview, and a list of recent equations.
+## 15-second demo
 
-Detailed usage instructions are available inside the extension popup.
+![A user opens the equation editor with the sigma button, fills in a fraction, previews it at 40 pixels and inserts it above a signature.](screenshots/insert-fraction.gif)
 
----
+[Download the MP4](screenshots/insert-fraction.mp4) · [Visual editor](screenshots/visual.png) · [LaTeX preview](screenshots/latex.png) · [Inserted equation](screenshots/result.png) · [Recent](screenshots/recent.png)
 
-## Installation (Developer Mode)
+The demo uses the unpacked extension in Chrome with a simulated compose window and a fictional recipient. No email was sent.
 
-1. Download or clone this repository.
-2. Open Chrome and go to: ``chrome://extensions``
-3. Enable **Developer Mode** (top right).
-4. Click **Load unpacked**.
-5. Select the extension folder.
-6. Open **Gmail** and start composing an email.
+## Install in Chrome
 
----
+1. Download the repository ZIP and extract it, or clone it with `git clone https://github.com/Natique1415/Gmail-Equation-Inserter.git`.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and select the folder that contains [manifest.json](manifest.json). No build or API key is required.
+4. Open Gmail or reload any Gmail tabs that were already open. Start a new message or reply and look for **∑** near the formatting or attachment controls.
 
-## Usage
+After updating the files, click **Reload** on the extension card in `chrome://extensions`, then refresh Gmail. The Chrome toolbar popup contains instructions. The equation editor opens from **∑** in the draft.
 
-1. Open Gmail and click **Compose** (or reply to an email).
-2. Click **∑** near the formatting or attachment controls in the same draft.
-3. In **Visual**, type directly or choose a structure such as **Fraction**. Type in the first box, press **Tab** for the next empty box or **Shift+Tab** for the previous one, and use **→** to move out. Choose a symbol to insert it at the cursor. Use **LaTeX** to edit the source.
-4. Choose **Insert Equation** to paste the image at the cursor, or **Copy PNG** to put the image on your clipboard and keep the editor open.
+## Try a fraction
 
-Visual and LaTeX edit the same equation. Switching tabs preserves your original LaTeX until you edit it in Visual. If Visual cannot load an expression, the editor returns to LaTeX with your input intact.
+1. Click in the message body where the equation should appear, for example on a blank line above your signature. Click **∑** in that draft.
+2. In **Visual**, choose **Fraction**, type `a+b`, press **Tab** and type `2`. Press **→** to continue outside the fraction.
+3. Expand **Generated LaTeX** to inspect the source, or open **LaTeX** to edit it and see the PNG preview. You can also enter `\frac{a+b}{2}` directly without dollar signs.
+4. Set **Insert height** to **40 px** to match the demo. Choose **Insert Equation** and check the draft before sending.
 
-The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
+**Copy PNG** puts the full-resolution image on the clipboard and keeps the editor open. The height slider affects insertion only. Copying leaves the draft and Recent unchanged.
 
-Expand **Generated LaTeX** in Visual to see the source. If a preview fails, correct the highlighted input or choose **Retry preview** when available. Retrying keeps your text.
+### Editing and reuse
 
-### Keyboard navigation
+- **Visual** offers 18 structures and 97 symbols. Select part of an expression before choosing a structure to wrap it. Fill every empty box before copying or inserting.
+- **LaTeX** edits the same equation. Switching modes preserves your original source until you edit it in Visual. If Visual cannot load an expression, the editor returns to LaTeX with your text intact.
+- **Recent** lists up to 10 distinct inserted formulas. Choose a row to reopen it in the last editor you used. Browsing the list leaves the current equation available for Copy PNG and Insert Equation. **Clear recent equations** removes only the saved list.
 
-- Use **Tab** and **Shift+Tab** to move between controls. **Escape** closes the editor and returns focus to the compose button.
-- On the mode tabs, use **←** and **→** to browse, then **Enter** or **Space** to open a mode.
-- Use the arrow keys to navigate the structure and symbol grids. **Home** and **End** jump to the first and last choice. **Enter** or **Space** inserts it. Select part of an equation first to wrap it in a structure.
-- In smaller windows, use the up and down buttons or scroll inside a palette for more choices.
+### Keyboard shortcuts
 
-### Recent equations
+| Where | Keys | Action |
+| --- | --- | --- |
+| Mode tabs | ← / →, then Enter or Space | Browse modes, then open one |
+| Structures and symbols | Arrow keys, Home, End | Move between choices or jump to either end |
+| Palette buttons | Enter or Space | Insert the selected structure or symbol |
+| Unfinished structure | Tab / Shift+Tab | Move to the next or previous empty box |
+| Math field | → | Move out of a completed structure |
+| Editor controls | Tab / Shift+Tab | Move forward or back between controls |
+| Editor | Escape | Close and return focus to the draft’s ∑ button |
 
-Open **Recent** to reuse up to ten previously inserted equations. Each row shows which editor will open the equation. To load an equation in a particular mode, switch to **Visual** or **LaTeX** before opening **Recent**. Browsing the list keeps the current equation available for Copy PNG and Insert.
+## Privacy
 
-Choose **Clear recent equations** to delete the saved list for this Chrome profile. Your current equation, drafts and editor size stay intact. If storage is unavailable, reload Gmail and try again.
+Previews, thumbnails and exports render on your device. Gmail handles the draft and images you insert. The extension stores the editor dimensions and up to 10 recently inserted formulas locally, **shared across Gmail accounts in the same Chrome profile**. Clearing Recent leaves the page’s in-memory preview cache intact.
 
----
+Read the [privacy disclosure](PRIVACY.md) for draft access, clipboard use, permissions and how to clear local data.
 
-## How It Works
+## Troubleshooting
 
-- **Visual** uses bundled MathLive to typeset the equation and preview all 18 structures locally. The palette contains 97 symbols across Greek, Operations, Relations, Arrows and Misc.
-- **LaTeX** previews, **Recent** thumbnails, **Copy PNG** and **Insert Equation** use the same local PNG renderer. It embeds bundled fonts in an SVG, then draws the equation on a canvas at twice the measured size. Each Gmail tab reuses up to 32 PNGs in memory.
-- Rendering works offline once the extension is loaded. Gmail still manages draft synchronization, attachments and sending. Unsupported commands, unfinished templates, inputs longer than 8,192 characters and oversized images may require editing before export.
-- The extension pastes the image into the selected draft. If it cannot confirm the paste, check the draft before retrying to avoid a duplicate.
+| Symptom | What to try |
+| --- | --- |
+| The ∑ button is missing or the editor looks outdated | Confirm the extension is enabled, reload it in `chrome://extensions`, then refresh Gmail and open a draft. |
+| The editor cannot identify the draft | Click in the intended message body and use that draft’s ∑ button. |
+| Copy PNG or Insert Equation is disabled | Fill empty boxes and check the LaTeX for unmatched braces or unsupported commands. If offered, choose **Retry preview** to keep your input. |
+| The preview stops at a percent sign | In LaTeX, `%` begins a comment. Type `2\%2` to display a literal percent sign. |
+| Chrome blocks copying | Check Gmail’s clipboard permission and keep the tab in focus. Insert Equation works independently of clipboard permission. |
+| The editor cannot confirm a paste | **Check the draft before retrying.** If the PNG is already present, close the editor. Retry only if the image is missing. |
+| Recent or local rendering is unavailable | Save any source you need, then reload the extension and the Gmail tab. |
 
-See [Privacy](PRIVACY.md) for local storage, rendering and clipboard behavior.
+## Limitations
+
+- The output is a raster image. To revise an inserted equation, reopen its formula from Recent or re-enter it, then replace the old image. Include a text explanation if readers need an accessible alternative.
+- MathLive supports a subset of LaTeX. PNG export accepts up to 8,192 source characters, 8,192 pixels per side and 8 million pixels total. Split large expressions if they exceed these limits.
+- This extension targets desktop Gmail in Chrome. Changes to Gmail’s compose markup can affect button placement or paste detection. Local rendering works offline once loaded. Draft synchronization, image handling and delivery depend on Gmail and the recipient’s mail client.
+
+## Architecture
+
+| Component | Responsibility |
+| --- | --- |
+| [Manifest](manifest.json) and [content script](scripts/content.js) | Load on Gmail, attach the ∑ button to a compose row and capture the matching draft and selection. |
+| [Modal](scripts/modal.js) and [validator](scripts/validator.js) | Keep one formula across modes, reject stale preview results and manage validation, controls and saved dimensions. |
+| [Visual editor](editor/editor.js) and [palette data](scripts/data.js) | Run MathLive in an extension frame and pass edits and render requests through a dedicated message channel. |
+| [Renderer](scripts/renderer.js) | Typeset with bundled fonts, embed the result in SVG and rasterize it on a canvas at twice the measured size. |
+| [Inserter](scripts/inserter.js) | Reuse up to 32 rendered PNGs per page, copy or paste the image, confirm insertion and update Recent. An uncertain paste never triggers an automatic second insertion. |
 
 ## Tests
 
-Open [tests/phase2.html](tests/phase2.html) in Chrome to run the local regression tests.
+Open [tests/phase2.html](tests/phase2.html) in Chrome for local draft targeting, paste, cache and error recovery checks.
 
-For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, serves a synthetic Gmail fixture, blocks external HTTP requests and writes test PNGs to the browser clipboard.
+The unpacked extension tests require Node.js, `playwright-core` and Chrome for Testing. They launch a temporary profile, intercept the Gmail URL with synthetic content and block external HTTP requests during the tests. **The default suite writes test PNGs to the system clipboard.** Save any clipboard contents you need first.
 
-Run `node tests/phase4.cjs --mathlive` for Visual editing, tab switching, layout checks and local PNG export tests. Set `GEQ_PREVIEW` to an existing directory to save the sample PNGs and editor screenshots.
+From the repository root in PowerShell, install the test tools outside the extension folder.
 
-Run `node tests/phase4.cjs --accessibility` for keyboard navigation, focus restoration, accessible names, compact layouts, reduced motion and preview error recovery.
+```powershell
+$tools = Join-Path $env:TEMP "geq-tests"
+npm install --prefix $tools playwright-core
+$env:NODE_PATH = Join-Path $tools "node_modules"
+& "$env:NODE_PATH\.bin\playwright-core.cmd" install chromium --no-shell
+```
+
+Run the suites in the same PowerShell session.
+
+```powershell
+node tests/phase4.cjs
+node tests/phase4.cjs --mathlive
+node tests/phase4.cjs --accessibility
+```
+
+The default suite covers copy, insertion, history and the local regression checks. `--mathlive` exercises the structures, symbols, source round trips and PNG output. `--accessibility` checks keyboard navigation, focus, compact layouts, the popup and preview recovery. Set `GEQ_PREVIEW` to an existing directory to save sample images and screenshots.
+
+## License
+
+[MIT](LICENSE). The bundled [MathLive code](vendor/mathlive/LICENSE.txt) and [math fonts](vendor/mathlive/fonts/OFL.txt) include their own license notices.
 
 
 

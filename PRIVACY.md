@@ -1,19 +1,35 @@
-# Privacy
+# Privacy in Gmail Equation Inserter
 
-Gmail Equation Inserter runs on Gmail pages. It looks for compose controls and uses the cursor position in the selected draft to insert the equation.
+**Equations render on your device.** The extension uses the MathLive code and fonts included in this repository for Visual editing, LaTeX previews, Recent thumbnails and PNG export. It does not send formulas to CodeCogs or another rendering service. The extension has no analytics or developer-operated backend.
 
-## Rendering
+## What happens in Gmail
 
-The extension uses bundled MathLive code and fonts to render **Visual**, **LaTeX** previews, **Recent** thumbnails and PNGs for **Copy PNG** and **Insert Equation** on your device. It does not send formulas to an external rendering service. If rendering fails, the editor displays an error and keeps your input.
+The extension runs on `https://mail.google.com/*`. It looks for compose controls and editable message bodies to place the **∑** button. When you open the editor, it identifies that draft and remembers your cursor position or selection.
 
-Gmail handles the draft and any images you insert. The popup's LaTeX Guide opens an external site when you click it. The extension does not attach your formula to that link.
+- **While editing**, the equation is held in memory. The Visual editor and local renderer run in a bundled extension frame. The LaTeX field, preview and Recent list are part of the Gmail page, so scripts running on that page can access those elements.
+- **On Insert Equation**, the extension pastes a PNG into the selected draft. To confirm the paste and resize the correct image, it temporarily compares text and line breaks before the cursor with the positions of new images. It may compare pixels from a local image with the rendered PNG. It does not save draft text or those comparison results to extension storage.
+- **After insertion**, Gmail handles the draft, including any autosave, synchronization, image upload and delivery. An inserted PNG becomes part of the draft before you send it. The extension does not send email on your behalf.
 
-## Local data
+## What stays in Chrome
 
-- Chrome extension storage holds up to ten distinct recently inserted LaTeX expressions under `geq_history` and the editor dimensions under `geq_modal_size`. The list is shared across Gmail accounts in the same Chrome profile.
-- **Recent → Clear recent equations** removes only `geq_history`. It leaves editor preferences, the current equation, existing emails, drafts and the clipboard unchanged.
-- Each open Gmail page can cache up to 32 rendered PNGs in memory, including previews of equations you have not inserted. Clearing Recent leaves this cache in place. Reloading or closing the page drops it.
+| Data | Location and lifetime | How to clear it |
+| --- | --- | --- |
+| Up to 10 distinct LaTeX expressions from successful insertions, newest first | `chrome.storage.local` under `geq_history`, shared across Gmail accounts in the same Chrome profile | Open **Recent → Clear recent equations**. |
+| Editor width and height | `chrome.storage.local` under `geq_modal_size`, retained between sessions | Resize the editor to replace the saved dimensions. |
+| Up to 32 rendered PNGs and their formula keys, including previews you never inserted | In memory on each open Gmail page, reused across editor sessions | Reload or close each Gmail tab. |
+| Current equation and editor state | In the open editor | Close the editor to discard the current edit. A rendered preview may remain in the page cache. |
 
-## Clipboard
+The extension saves these settings locally without using Chrome sync storage. **Clear recent equations** removes only the saved history. It leaves the current edit, editor dimensions, page caches, clipboard, drafts and sent messages intact. If you share a Chrome profile, other people using that profile can open Recent.
 
-**Copy PNG** writes the rendered image to your clipboard when you activate the button. It replaces the previous clipboard contents. The extension does not read the clipboard or add copied equations to Recent. Inserting an equation uses a simulated paste event with the rendered file and does not require clipboard access.
+## Clipboard and external links
+
+- **Copy PNG** writes an image to the system clipboard when you choose it and Chrome allows the write. It replaces the previous clipboard contents. It does not read the clipboard, insert into Gmail or save a Recent entry.
+- **Insert Equation** uses a simulated paste event with the rendered file, or a direct image insertion if the event cannot be prepared. It does not need to read or replace the system clipboard.
+- Ordinary copy, cut and paste commands inside an editor operate on your selection or clipboard as requested. Clipboard history and synchronization depend on your device settings.
+- The popup’s **LaTeX Guide** opens Overleaf in a new tab when you follow the link. The link contains no formula or draft data.
+
+## Permissions
+
+The [manifest](manifest.json) declares Gmail site access to load the compose integration and `storage` for the history and editor dimensions. It also declares `activeTab`, although the current implementation uses the Gmail content script and makes no calls to `chrome.tabs` or `chrome.scripting`. The extension requests no Gmail API credentials.
+
+[Back to the README](README.md)

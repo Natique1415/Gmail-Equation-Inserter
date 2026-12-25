@@ -53,7 +53,7 @@
             border-bottom: 1px solid #e8eaed;
         }
 
-        .steps-title {
+        .steps-title, .privacy h2 {
             font-size: 12px;
             font-weight: 700;
             letter-spacing: 0.07em;
@@ -72,11 +72,12 @@
         li::marker { color: #0b57d0; font-weight: 700; }
 
         .privacy {
-            padding: 12px 18px 2px;
+            padding: 14px 18px 2px;
             font-size: 12px;
             line-height: 1.5;
             color: #5f6368;
         }
+        .privacy p + p { margin-top: 6px; }
 
         /* Footer links */
         .footer {
@@ -125,16 +126,20 @@
         <h2 class="steps-title">How to use</h2>
 
         <ol>
-            <li>In Gmail, choose <strong>Compose</strong> or reply to an email.</li>
-            <li>Choose <strong>∑ Insert Equation</strong> near the formatting or attachment controls.</li>
-            <li>In <strong>Visual</strong>, type or choose a structure. Use the arrow keys to browse choices, Enter to select and Tab to move between boxes.</li>
+            <li>In Gmail, start a draft or reply.</li>
+            <li>Place the cursor in the draft. Choose <strong>∑</strong> near the formatting or attachment controls.</li>
+            <li>In <strong>Visual</strong>, choose a structure and press Tab to move between boxes. Or type in <strong>LaTeX</strong>.</li>
             <li>Choose <strong>Insert Equation</strong> for your draft or <strong>Copy PNG</strong> for your clipboard.</li>
-            <li>Open <strong>Recent</strong> to reuse or clear previously inserted equations.</li>
+            <li>Open <strong>Recent</strong> to reuse a formula or choose <strong>Clear recent equations</strong>.</li>
         </ol>
     </div>
 
 
-    <p class="privacy">Equations and previews render on your device. The extension saves up to 10 recent equations and the editor size in this Chrome profile. Gmail handles inserted images.</p>
+    <section class="privacy">
+        <h2>Privacy</h2>
+        <p>Formulas, previews and thumbnails render on this device. Gmail handles images you insert. Copy PNG replaces your clipboard contents.</p>
+        <p>Gmail accounts in this Chrome profile share the saved editor size and up to 10 inserted formulas. Clearing Recent removes only the saved list.</p>
+    </section>
     <div class="footer">
         <a href="https://www.overleaf.com/learn/latex/Mathematical_expressions" target="_blank" rel="noopener noreferrer">
             <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
