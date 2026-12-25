@@ -100,6 +100,32 @@ async function run(context) {
   await checkRow();
   console.log('PASS Compact and expanded compose action rows, including toolbar replacement');
 
+  // Reproduce an asymmetric gap after Attach, with a different font baseline.
+  await page.evaluate(() => {
+    const row = document.querySelector('.actions');
+    row.innerHTML = '<button aria-label="Attach files" style="width:28px;margin-right:10px"></button>' +
+      '<button aria-label="Insert link" style="width:28px"></button>';
+  });
+  const icon = page.getByRole('button', { name: 'Insert equation' }).locator('svg');
+  await icon.waitFor();
+  async function checkCenter() {
+    const [a, b, glyph, hit] = await Promise.all([
+      page.locator('.actions [aria-label="Attach files"]').boundingBox(),
+      page.locator('.actions [aria-label="Insert link"]').boundingBox(),
+      icon.boundingBox(), button.boundingBox(),
+    ]);
+    for (const [axis, size] of [['x', 'width'], ['y', 'height']]) {
+      const center = box => box[axis] + box[size] / 2;
+      assert(Math.abs(center(glyph) - center(hit)) <= 0.5);
+      assert(Math.abs(center(glyph) - (center(a) + center(b)) / 2) <= 0.5);
+    }
+  }
+  await checkCenter();
+  await page.evaluate(() => document.querySelector('.actions').append(document.createElement('span')));
+  await page.waitForTimeout(350);
+  await checkCenter();
+  console.log('PASS Sigma and click target remain centered between Attach and Link after rescanning');
+
   await page.evaluate(() => {
     document.querySelector('#compose').style.width = '520px';
     document.querySelector('tr').innerHTML = `

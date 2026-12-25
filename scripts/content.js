@@ -58,6 +58,36 @@
     oldCell?.remove();
   }
 
+  // Gmail sometimes puts extra space after Attach. Keep our hit area and
+  // icon together without changing the layout of Gmail's own controls.
+  function alignButton(anchor, btn) {
+    const slot = btn.closest('.geq-toolbar-cell') || btn;
+    const next = slot.nextElementSibling;
+    const control = 'button, [role="button"]';
+    const neighbor = next?.matches(control) ? next : next?.querySelector(control);
+    let shift = '';
+    if (neighbor) {
+      const a = anchor.getBoundingClientRect();
+      const b = neighbor.getBoundingClientRect();
+      const box = btn.getBoundingClientRect();
+      const centerX = rect => rect.left + rect.width / 2;
+      const centerY = rect => rect.top + rect.height / 2;
+      const span = Math.abs(centerX(a) - centerX(b));
+      // The measured rectangle already includes the previous adjustment.
+      const [oldX, oldY] = btn.style.translate.split(' ').map(parseFloat);
+      const dx = (centerX(a) + centerX(b)) / 2 - centerX(box) + (oldX || 0);
+      const dy = (centerY(a) + centerY(b)) / 2 - centerY(box) + (oldY || 0);
+      // Only adjust between nearby icons on the same row, never across
+      // a wrap, hidden control or a large gap before the trash button.
+      if (a.width && b.width && span >= 60 && span <= 100 &&
+          Math.abs(centerY(a) - centerY(b)) <= 3 &&
+          Math.abs(dx) <= 6 && Math.abs(dy) <= 4) {
+        shift = Math.round(dx) + 'px ' + Math.round(dy) + 'px';
+      }
+    }
+    if (btn.style.translate !== shift) btn.style.translate = shift;
+  }
+
   function injectButtons() {
     document.querySelectorAll(COMPOSE_ROOT).forEach(root => {
       if (root.id === 'geq-overlay') return;
@@ -75,6 +105,7 @@
         }
       }
       placeButton(anchor, btn);
+      alignButton(anchor, btn);
     });
   }
 
@@ -105,7 +136,11 @@
     btn.title = 'Insert equation';
     btn.setAttribute('aria-label', 'Insert equation');
     btn.setAttribute('aria-haspopup', 'dialog');
-    btn.textContent = '∑';
+    btn.innerHTML = `
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20"
+           fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M16 5V3H4l6.5 7L4 17h12v-2"/>
+      </svg>`;
 
     // Keep the editor's selection intact when the mouse presses the button.
     btn.addEventListener('mousedown', e => e.preventDefault());
@@ -134,13 +169,15 @@
 
   // Coalesce changes without waiting indefinitely for Gmail to go idle.
   let debounceTimer = null;
-  const observer = new MutationObserver(() => {
+  function scheduleInjection() {
     if (debounceTimer !== null) return;
     debounceTimer = setTimeout(() => {
       debounceTimer = null;
       injectButtons();
     }, 250);
-  });
+  }
+  const observer = new MutationObserver(scheduleInjection);
+  window.addEventListener('resize', scheduleInjection);
 
   observer.observe(document.body, { childList: true, subtree: true });
   injectButtons(); // run once immediately on load
