@@ -16,7 +16,7 @@ module.exports = async function testPalette(page, frame) {
       for (const btn of document.querySelectorAll('.geq-sym')) {
         clear();
         btn.click();
-        symbols.push([btn.title, mf.value, mf.errors.length]);
+        symbols.push([btn.title, mf.value, mf.errors.length, btn.getAttribute('aria-label')]);
       }
     }
     clear();
@@ -36,7 +36,9 @@ module.exports = async function testPalette(page, frame) {
   assert.deepEqual(results.structures, expected);
   assert.equal(results.symbols.length, 97);
   assert.equal(new Set(results.symbols.map(([name]) => name)).size, 97);
-  for (const [name, value, errors] of results.symbols) {
+  assert.equal(new Set(results.symbols.map(([, , , label]) => label)).size, 97);
+  for (const [name, value, errors, label] of results.symbols) {
+    assert.match(label, /^[a-z ]+$/i, name);
     assert.equal(value, name);
     assert.equal(errors, 0, name);
   }

@@ -21,7 +21,7 @@
 
         /* Header */
         .header {
-            background: #1a73e8;
+            background: #0b57d0;
             padding: 16px 18px 14px;
             display: flex;
             align-items: center;
@@ -42,8 +42,8 @@
         }
 
         .header-text p {
-            font-size: 11px;
-            color: rgba(255, 255, 255, 0.8);
+            font-size: 12px;
+            color: #fff;
             margin-top: 1px;
         }
 
@@ -54,49 +54,22 @@
         }
 
         .steps-title {
-            font-size: 10px;
+            font-size: 12px;
             font-weight: 700;
             letter-spacing: 0.07em;
             text-transform: uppercase;
-            color: #9aa0a6;
+            color: #505967;
             margin-bottom: 10px;
         }
 
-        .step {
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-
-        .step:last-child {
-            margin-bottom: 0;
-        }
-
-        .step-num {
-            width: 20px;
-            height: 20px;
-            min-width: 20px;
-            background: #e8f0fe;
-            color: #1a73e8;
-            font-size: 11px;
-            font-weight: 700;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-top: 1px;
-        }
-
-        .step-text {
-            font-size: 12.5px;
+        ol {
+            padding-left: 20px;
+            font-size: 13px;
             line-height: 1.5;
-            color: #3c4043;
         }
 
-        .step-text strong {
-            color: #202124;
-        }
+        li + li { margin-top: 8px; }
+        li::marker { color: #0b57d0; font-weight: 700; }
 
         .privacy {
             padding: 12px 18px 2px;
@@ -114,7 +87,7 @@
 
         .footer a {
             font-size: 12px;
-            color: #1a73e8;
+            color: #0b57d0;
             text-decoration: none;
             display: flex;
             align-items: center;
@@ -127,6 +100,11 @@
             justify-content: center;
         }
 
+        .footer a:focus-visible {
+            outline: 2px solid #0b57d0;
+            outline-offset: 2px;
+        }
+
         .footer a:hover {
             background: #e8f0fe;
         }
@@ -136,7 +114,7 @@
 <body>
 
     <div class="header">
-        <span class="header-sigma">∑</span>
+        <span class="header-sigma" aria-hidden="true">∑</span>
         <div class="header-text">
             <h1>Gmail Equation Inserter</h1>
             <p>LaTeX equations in your emails</p>
@@ -144,40 +122,26 @@
     </div>
 
     <div class="steps">
-        <div class="steps-title">How to use</div>
+        <h2 class="steps-title">How to use</h2>
 
-        <div class="step">
-            <div class="step-num">1</div>
-            <div class="step-text">Open Gmail and click <strong>Compose</strong> (or reply to an email)</div>
-        </div>
-        <div class="step">
-            <div class="step-num">2</div>
-            <div class="step-text">Click <strong>∑</strong> near the formatting or attachment controls</div>
-        </div>
-        <div class="step">
-            <div class="step-num">3</div>
-            <div class="step-text">Type in <strong>Visual</strong> or pick a structure and press Tab to move between boxes</div>
-        </div>
-        <div class="step">
-            <div class="step-num">4</div>
-            <div class="step-text">Choose <strong>Insert Equation</strong> for your draft or <strong>Copy PNG</strong> for your clipboard</div>
-        </div>
-
-        <div class="step">
-            <div class="step-num">5</div>
-            <div class="step-text">Open <strong>Recent</strong> to reuse or clear previously inserted equations</div>
-        </div>
+        <ol>
+            <li>In Gmail, choose <strong>Compose</strong> or reply to an email.</li>
+            <li>Choose <strong>∑ Insert Equation</strong> near the formatting or attachment controls.</li>
+            <li>In <strong>Visual</strong>, type or choose a structure. Use the arrow keys to browse choices, Enter to select and Tab to move between boxes.</li>
+            <li>Choose <strong>Insert Equation</strong> for your draft or <strong>Copy PNG</strong> for your clipboard.</li>
+            <li>Open <strong>Recent</strong> to reuse or clear previously inserted equations.</li>
+        </ol>
     </div>
 
 
     <p class="privacy">Equations and previews render on your device. The extension saves up to 10 recent equations and the editor size in this Chrome profile. Gmail handles inserted images.</p>
     <div class="footer">
-        <a href="https://www.overleaf.com/learn/latex/Mathematical_expressions" target="_blank">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <a href="https://www.overleaf.com/learn/latex/Mathematical_expressions" target="_blank" rel="noopener noreferrer">
+            <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10" />
                 <path d="M12 16v-4M12 8h.01" />
             </svg>
-            LaTeX Guide
+            LaTeX Guide (opens in a new tab)
         </a>
     </div>
 

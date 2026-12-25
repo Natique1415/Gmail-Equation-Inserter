@@ -114,8 +114,9 @@ async function run(context) {
   assert(Math.abs((sigma.y + sigma.height / 2) - (formatting.y + formatting.height / 2)) < 2);
   assert(sigma.x >= formatting.x + formatting.width);
   console.log('PASS Separate table cells keep the equation button on the same line');
-  if (process.argv.includes('--mathlive')) {
-    await require('./mathlive.cjs')(page);
+  if (process.argv.includes('--mathlive') || process.argv.includes('--accessibility')) {
+    const suite = process.argv.includes('--mathlive') ? './mathlive.cjs' : './accessibility.cjs';
+    await require(suite)(page);
     assert.deepEqual(external, []);
     assert.deepEqual(errors, []);
     return;
@@ -133,7 +134,8 @@ async function run(context) {
   await key('Enter');
   assert(await focused(page.locator('[data-tab="visual"]')));
   assert(await copy.isDisabled() && await insert.isDisabled());
-  await key('Tab');
+  await key('ArrowRight');
+  assert(await focused(page.getByRole('tab', { name: 'LaTeX' })));
   await key('Enter');
   const input = page.locator('#geq-latex-input');
   const invalid = '\\notARealCommand{x}';

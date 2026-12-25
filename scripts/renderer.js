@@ -8,6 +8,9 @@ const MAX_SIDE = 8192;
 const MAX_PIXELS = 8_000_000;
 let styles;
 
+// Field errors need an edit. Other rendering failures can be retried.
+export class InvalidEquation extends Error {}
+
 async function readAsset(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error('Missing bundled rendering asset.');
@@ -36,10 +39,10 @@ async function embeddedStyles() {
 
 function typeset(latex) {
   if (typeof latex !== 'string' || !latex.trim() || latex.length > MAX_INPUT_LENGTH) {
-    throw new Error('Enter an equation of up to 8,192 characters.');
+    throw new InvalidEquation('Enter an equation of up to 8,192 characters.');
   }
   if (/\\placeholder\b/.test(latex) || validateLatex(latex).length) {
-    throw new Error('Incomplete or unsupported LaTeX. Check the commands and arguments.');
+    throw new InvalidEquation('Incomplete or unsupported LaTeX. Check the commands and arguments.');
   }
   // Inspect generated markup in an inert template before attaching it.
   const template = document.createElement('template');
@@ -47,7 +50,7 @@ function typeset(latex) {
   for (const node of template.content.querySelectorAll('*')) {
     if (!['span', 'svg', 'path', 'line', 'rect'].includes(node.localName) ||
         [...node.attributes].some(a => /^(on|href|src|xlink:)/i.test(a.name) || /url\s*\(/i.test(a.value))) {
-      throw new Error('Unsupported markup in this equation.');
+      throw new InvalidEquation('Unsupported markup in this equation.');
     }
   }
   const math = document.createElement('div');
@@ -77,7 +80,7 @@ export async function renderPng(latex) {
   // Bound the output before allocating the canvas or decoding the SVG.
   if (!width || !height || Math.max(width, height) * SCALE > MAX_SIDE ||
       width * height * SCALE ** 2 > MAX_PIXELS) {
-    throw new Error('Equation does not fit the image. Try a shorter expression.');
+    throw new InvalidEquation('Equation does not fit the image. Try a shorter expression.');
   }
   const style = document.createElement('style');
   styles ??= embeddedStyles().catch(() => {
@@ -106,6 +109,6 @@ export async function renderPng(latex) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  if (!pixels.some(channel => channel < 250)) throw new Error('The equation has no visible content.');
+  if (!pixels.some(channel => channel < 250)) throw new InvalidEquation('The equation has no visible content.');
   return new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 }

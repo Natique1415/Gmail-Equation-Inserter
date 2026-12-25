@@ -32,9 +32,14 @@ Visual and LaTeX edit the same equation. Switching tabs preserves your original 
 
 The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
 
-Use **Tab** and **Shift+Tab** to move between controls and **Enter** or **Space** to activate a button. **Escape** closes the editor.
+Expand **Generated LaTeX** in Visual to see the source. If a preview fails, correct the highlighted input or choose **Retry preview** when available. Retrying keeps your text.
 
-Inside the structure and symbol palettes, use **←** and **→** to move between buttons, or **Home** and **End** to jump to the first or last one. In smaller windows, scroll within each palette for more choices. Select part of an equation before choosing a structure to wrap it.
+### Keyboard navigation
+
+- Use **Tab** and **Shift+Tab** to move between controls. **Escape** closes the editor and returns focus to the compose button.
+- On the mode tabs, use **←** and **→** to browse, then **Enter** or **Space** to open a mode.
+- Use the arrow keys to navigate the structure and symbol grids. **Home** and **End** jump to the first and last choice. **Enter** or **Space** inserts it. Select part of an equation first to wrap it in a structure.
+- In smaller windows, use the up and down buttons or scroll inside a palette for more choices.
 
 ### Recent equations
 
@@ -60,6 +65,8 @@ Open [tests/phase2.html](tests/phase2.html) in Chrome to run the local regressio
 For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, serves a synthetic Gmail fixture, blocks external HTTP requests and writes test PNGs to the browser clipboard.
 
 Run `node tests/phase4.cjs --mathlive` for Visual editing, tab switching, layout checks and local PNG export tests. Set `GEQ_PREVIEW` to an existing directory to save the sample PNGs and editor screenshots.
+
+Run `node tests/phase4.cjs --accessibility` for keyboard navigation, focus restoration, accessible names, compact layouts, reduced motion and preview error recovery.
 
 
 

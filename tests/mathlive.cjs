@@ -102,8 +102,8 @@ module.exports = async function testMathLive(page) {
     }
     const overflow = await source.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert(overflow <= 0, 'Horizontal overflow at ' + width);
-    assert(await source.evaluate(el => el.getBoundingClientRect().bottom <= window.innerHeight),
-      'Source cut off at ' + width + 'x' + height);
+    assert(await frame.locator('summary').evaluate(el => el.getBoundingClientRect().bottom <= window.innerHeight),
+      'Source toggle cut off at ' + width + 'x' + height);
   }
   await modal.evaluate(el => { el.style.width = ''; el.style.height = ''; });
   console.log('PASS Wide and narrow MathLive layouts');

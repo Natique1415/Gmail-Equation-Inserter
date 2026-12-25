@@ -11,19 +11,27 @@
 </head>
 <body>
   <main class="geq-panel" inert>
-    <h2 class="geq-section-label" id="structures">Structures</h2>
-    <div id="geq-structures" role="toolbar" aria-labelledby="structures"></div>
-    <h2 class="geq-section-label" id="symbols">Symbols</h2>
-    <div id="geq-sym-tabs" role="group" aria-label="Symbol categories"></div>
-    <div id="geq-sym-grid" role="toolbar"></div>
-    <h2 class="geq-section-label">Your equation</h2>
+    <span class="geq-sr-only" id="navigation">Use arrow keys to move between choices. Press Enter or Space to insert.</span>
+    <div class="palette-heading">
+      <h2 id="structures">Structures</h2>
+    </div>
+    <div id="geq-structures" role="toolbar" aria-labelledby="structures" aria-describedby="navigation"></div>
+    <div class="palette-heading">
+      <h2 id="symbols">Symbols</h2>
+      <div id="geq-sym-tabs" role="toolbar" aria-label="Symbol categories"></div>
+    </div>
+    <div id="geq-sym-grid" role="toolbar" aria-describedby="navigation"></div>
+    <div class="palette-heading">
+      <h2>Your equation</h2>
+      <span id="field-status" role="status" aria-atomic="true"></span>
+    </div>
     <div id="geq-visual-eq-wrap">
       <div id="workspace">
         <div id="mount"></div>
         <span id="hint" class="geq-eq-placeholder">Type here or choose a structure above</span>
       </div>
       <div id="geq-visual-eq-actions">
-        <span id="help"><kbd>Tab</kbd> Next box &nbsp; <kbd>→</kbd> Move out</span>
+        <span id="help"><kbd>Tab</kbd> Next box <span class="wide-help"><kbd>Shift + Tab</kbd> Previous box </span><kbd>→</kbd> Move out</span>
         <button id="geq-visual-undo" disabled>
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
             <path d="M3 7v6h6"/><path d="M3 13C5.5 7 11 4 17 6s9 8 7 14"/>
@@ -38,8 +46,10 @@
         </button>
       </div>
     </div>
-    <h2 class="geq-section-label" id="latex-label">Generated LaTeX</h2>
-    <pre id="source" tabindex="0" aria-labelledby="latex-label"></pre>
+    <details id="generated">
+      <summary id="latex-label">Generated LaTeX</summary>
+      <pre id="source" tabindex="0" aria-labelledby="latex-label"></pre>
+    </details>
   </main>
 </body>
 </html>

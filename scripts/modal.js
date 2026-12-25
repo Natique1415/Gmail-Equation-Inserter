@@ -16,43 +16,45 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   overlay.innerHTML = `
     <div id="geq-modal">
       <div id="geq-header">
-        <div id="geq-title"><span id="geq-title-icon">∑</span> Equation Editor</div>
-        <button id="geq-close" aria-label="Close">&times;</button>
+        <div id="geq-title"><span id="geq-title-icon" aria-hidden="true">∑</span> Equation Editor</div>
+        <button id="geq-close" aria-label="Close equation editor" title="Close (Esc)">&times;</button>
+
+        <div id="geq-tabs" role="tablist" aria-label="Equation editor modes">
+          <button class="geq-tab geq-tab-active" data-tab="visual">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+              <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+            </svg>
+            Visual
+          </button>
+          <button class="geq-tab" data-tab="latex">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+            </svg>
+            LaTeX
+          </button>
+          <button class="geq-tab" data-tab="recent">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="12" r="10"/>
+              <polyline points="12 6 12 12 16 14"/>
+            </svg>
+            Recent
+          </button>
+        </div>
       </div>
 
-      <div id="geq-tabs">
-        <button class="geq-tab geq-tab-active" data-tab="visual">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
-            <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
-          </svg>
-          Visual
-        </button>
-        <button class="geq-tab" data-tab="latex">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
-          </svg>
-          LaTeX
-        </button>
-        <button class="geq-tab" data-tab="recent">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-          Recent
-        </button>
-      </div>
-
-      <div id="geq-panel-visual"></div>
+      <div id="geq-panel-visual" aria-busy="true"></div>
 
       <!-- LATEX PANEL -->
       <div id="geq-panel-latex" class="geq-panel" style="display:none">
         <label class="geq-section-label" for="geq-latex-input">LaTeX source</label>
         <div id="geq-input-wrap">
           <textarea id="geq-latex-input" spellcheck="false" autocorrect="off" autocapitalize="off"
+            aria-describedby="geq-latex-help geq-validation-msg geq-preview-error"
             placeholder="e.g. \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}"></textarea>
         </div>
-        <div id="geq-validation-msg" style="display:none"></div>
+        <div id="geq-latex-help">Enter LaTeX without dollar signs. The preview updates as you type.</div>
+        <div id="geq-validation-msg" role="status" aria-atomic="true"></div>
       </div>
 
       <!-- RECENT PANEL -->
@@ -63,12 +65,13 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
       <!-- PREVIEW — shown on LaTeX + Recent tabs only -->
       <div id="geq-preview-section">
-        <div class="geq-section-label">Preview</div>
-        <div id="geq-preview">
+        <div class="geq-section-label" id="geq-preview-label">Preview</div>
+        <div id="geq-preview" role="group" aria-labelledby="geq-preview-label">
           <div id="geq-preview-inner">
             <span id="geq-preview-hint">Build or type an equation above...</span>
             <img id="geq-preview-img" alt="equation preview" style="display:none" />
-            <div id="geq-preview-error" style="display:none"></div>
+            <div id="geq-preview-error" role="status" aria-atomic="true"></div>
+            <button id="geq-retry" hidden>Retry preview</button>
           </div>
         </div>
       </div>
@@ -78,17 +81,21 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
       <div id="geq-bottom-row">
         <div id="geq-size-row">
-          <label for="geq-size">Size</label>
-          <input type="range" id="geq-size" min="14" max="40" value="22" step="1" />
+          <label for="geq-size">Insert height</label>
+          <input type="range" id="geq-size" min="14" max="40" value="22" step="1" aria-valuetext="22 pixels" title="Height in Gmail. Copy PNG keeps the full image." />
           <span id="geq-size-val">22px</span>
         </div>
         <div id="geq-actions">
-          <button id="geq-copy" class="geq-btn-ghost" disabled>Copy PNG</button>
+          <button id="geq-copy" class="geq-btn-ghost" title="Copy the full-resolution PNG without changing your draft" disabled>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/>
+            </svg>Copy PNG</button>
           <button id="geq-insert" class="geq-btn-primary" disabled>Insert Equation</button>
           <button id="geq-cancel" class="geq-btn-ghost">Cancel</button>
         </div>
       </div>
-    </div>`;
+    </div>
+    <span class="geq-sr-only" id="geq-progress" role="status"></span>`;
 
   document.body.appendChild(overlay);
 
@@ -111,6 +118,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   let previewImg = $('#geq-preview-img');
   const previewErr = $('#geq-preview-error');
+  const preview = $('#geq-preview');
+  const retry = $('#geq-retry');
   const hint = $('#geq-preview-hint');
   const insertBtn = $('#geq-insert');
   const copyBtn = $('#geq-copy');
@@ -155,11 +164,14 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   function visualUnavailable() {
     disconnectEditor();
+    visual.setAttribute('aria-busy', 'false');
     visualReady = false;
     visual.shadowRoot?.replaceChildren(document.createElement('slot'));
     visual.classList.add('geq-panel');
-    visual.setAttribute('role', 'alert');
-    visual.textContent = 'Local rendering is unavailable. You can still edit LaTeX. Reload Gmail to retry.';
+    const error = document.createElement('p');
+    error.setAttribute('role', 'alert');
+    error.textContent = 'Local rendering is unavailable. You can still edit LaTeX. Reload Gmail to retry.';
+    visual.replaceChildren(error);
     if (activeTab === 'visual') updateActions(false);
   }
 
@@ -202,7 +214,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     }
     if (data.type === 'png') {
       const job = pending.get(data.id);
-      if (data.error) job?.reject(new Error(data.error));
+      if (data.error) job?.reject(Object.assign(new Error(data.error), { invalid: data.invalid }));
       else job?.resolve(data.blob);
       return;
     }
@@ -210,6 +222,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (data.type === 'escape' && activeTab === 'visual') return closeModal();
     if (data.type === 'ready') {
       clearTimeout(editorTimeout);
+      visual.setAttribute('aria-busy', 'false');
       visualReady = revision === 0;
     } else {
       // Ignore replies for a previous LaTeX import. Loading a value can
@@ -290,11 +303,13 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (!inserted) opener?.focus({ preventScroll: true });
   }
   function handleKey(e) {
+    if (e.isComposing) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       closeModal();
     } else if (e.key === 'Tab') {
+      if (inFlight) { e.preventDefault(); return; }
       const first = $('#geq-close');
       const last = $('#geq-cancel');
       if (!overlay.contains(document.activeElement) ||
@@ -305,8 +320,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     }
   }
   document.addEventListener('keydown', handleKey, true);
+  overlay.addEventListener('keydown', event => event.stopPropagation());
   $('#geq-close').onclick = $('#geq-cancel').onclick = () => closeModal();
-  $('.geq-tab-active').focus();
   let mousedownOnOverlay = false;
   overlay.addEventListener('mousedown', (e) => { mousedownOnOverlay = e.target === overlay; });
   overlay.addEventListener('click', (e) => { if (e.target === overlay && mousedownOnOverlay) closeModal(); });
@@ -330,7 +345,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     activeTab = name;
     if (name !== 'recent') lastEditor = name;
 
-    $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
+    updateTabs();
     visual.inert = name !== 'visual';
     $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
     $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
@@ -350,9 +365,45 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (name === 'recent') renderRecentPanel();
   }
 
-  $$('.geq-tab').forEach(tab => {
-    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
+  // Manual activation keeps arrowing through the tabs from changing source
+  // or loading history until Enter or Space is pressed.
+  const tabs = Array.from($$('.geq-tab'));
+  function updateTabs(focusedTab) {
+    for (const tab of tabs) {
+      const selected = tab.dataset.tab === activeTab;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.classList.toggle('geq-tab-active', selected);
+      tab.tabIndex = (focusedTab ? tab === focusedTab : selected) ? 0 : -1;
+    }
+  }
+  tabs.forEach((tab, index) => {
+    const name = tab.dataset.tab;
+    const panel = $('#geq-panel-' + name);
+    tab.id = 'geq-tab-' + name;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panel.id);
+    tab.querySelector('svg').setAttribute('aria-hidden', 'true');
+    panel.setAttribute('role', 'tabpanel');
+    panel.setAttribute('aria-labelledby', tab.id);
+    tab.addEventListener('keydown', event => {
+      const next = { ArrowLeft: index - 1, ArrowRight: index + 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (typeof next !== 'number') return;
+      event.preventDefault();
+      const destination = tabs[(next + tabs.length) % tabs.length];
+      updateTabs(destination);
+      destination.focus();
+    });
+    tab.addEventListener('click', () => {
+      switchTab(name);
+      if (name === 'latex') latexInput.focus();
+      if (name === 'visual') port?.postMessage({ type: 'focus' });
+    });
   });
+  $('#geq-tabs').addEventListener('focusout', event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) updateTabs();
+  });
+  updateTabs();
+  tabs[0].focus();
 
   // ── Recent panel ─────────────────────────────────────────
   function showEmptyHistory() {
@@ -365,11 +416,13 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   function renderRecentPanel() {
     const version = ++recentVersion;
+    recentStatus.classList.remove('geq-error');
     recentStatus.textContent = '';
     recentContent.replaceChildren();
     GEQ.loadHistory(({ ok, history }) => {
       if (!overlay.isConnected || activeTab !== 'recent' || version !== recentVersion) return;
       if (!ok) {
+        recentStatus.classList.add('geq-error');
         recentStatus.textContent = 'History storage is unavailable. Reload Gmail and try again.';
         return;
       }
@@ -400,6 +453,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       const clear = $('#geq-recent-clear');
       clear.addEventListener('click', async () => {
         clear.disabled = true;
+        recentStatus.classList.remove('geq-error');
         recentStatus.textContent = 'Clearing recent equations…';
         try {
           await GEQ.clearHistory();
@@ -409,6 +463,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           if (activeTab === 'recent') $('[data-tab="recent"]').focus();
         } catch (error) {
           if (!clear.isConnected || version !== recentVersion) return;
+          recentStatus.classList.add('geq-error');
           recentStatus.textContent = error.message;
           clear.disabled = false;
           if (activeTab === 'recent') clear.focus();
@@ -416,6 +471,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       });
 
       recentContent.querySelectorAll('.geq-recent-item').forEach(btn => {
+        const destination = lastEditor === 'visual' ? 'Visual' : 'LaTeX';
+        btn.setAttribute('aria-label', 'Open ' + btn.dataset.latex + ' in ' + destination);
         const thumbnail = btn.querySelector('img');
         loadImage(thumbnail, btn.dataset.latex).catch(() => {
           if (thumbnail.isConnected) thumbnail.alt = 'No preview';
@@ -424,7 +481,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           if (activeTab !== 'recent' || inFlight || version !== recentVersion) return;
           setEquation(btn.dataset.latex, 'recent');
           switchTab(lastEditor);
-          if (lastEditor === 'visual') $('[data-tab="visual"]').focus();
+          if (lastEditor === 'visual') port?.postMessage({ type: 'focus' });
         });
       });
     });
@@ -439,6 +496,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   // ── Size slider ───────────────────────────────────────────
   $('#geq-size').addEventListener('input', (e) => {
     currentSize = parseInt(e.target.value, 10);
+    e.target.setAttribute('aria-valuetext', currentSize + ' pixels');
     $('#geq-size-val').textContent = currentSize + 'px';
     if (previewImg.style.display !== 'none') previewImg.style.height = currentSize + 'px';
   });
@@ -452,6 +510,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (copyBtn.disabled || !overlay.isConnected) return;
     let version = previewVersion;
     copying = true;
+    copyStatus.classList.remove('geq-error');
     updateActions();
     copyStatus.textContent = 'Copying PNG…';
     try {
@@ -466,7 +525,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       }
     } catch (error) {
       if (overlay.isConnected && version === previewVersion) {
-        copyStatus.textContent = error.message;
+        copyStatus.classList.add('geq-error');
+        copyStatus.textContent = error.message || 'Could not copy the PNG. Try again or use Insert Equation.';
       }
     } finally {
       copying = false;
@@ -481,6 +541,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     if (!equation.trim()) return;
 
     inFlight = true;
+    $('#geq-progress').textContent = 'Inserting equation…';
     modal.inert = true;
     cancelPreview();
     clearInsertError();
@@ -499,6 +560,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       closeModal(true);
     } catch (err) {
       inFlight = false;
+      $('#geq-progress').textContent = '';
       modal.inert = false;
       showInsertError(err.message || 'Insert failed. Check the equation and try again.');
       if (activeTab === 'visual') updateActions(visualReady && GEQ.validate(equation).valid);
@@ -514,9 +576,8 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   }
 
   function showInsertError(msg) {
-    insertError.textContent = 'Warning: ' + msg;
+    insertError.textContent = msg;
     insertError.style.display = 'block';
-    insertError.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
 
   function clearInsertError() {
@@ -525,45 +586,58 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   }
 
   function showValidation(latex) {
-    if (!latex) { validationEl.style.display = 'none'; return; }
-    const result = GEQ.validate(latex);
-    if (!result.valid) {
-      validationEl.className = 'geq-validation-error';
-      validationEl.textContent = 'Warning: ' + result.error;
-      validationEl.style.display = 'block';
-    } else if (result.warnings.length > 0) {
-      validationEl.className = 'geq-validation-warning';
-      validationEl.textContent = 'Note: ' + result.warnings[0];
-      validationEl.style.display = 'block';
-    } else {
-      validationEl.style.display = 'none';
-    }
+    const result = latex && GEQ.validate(latex);
+    latexInput.setAttribute('aria-invalid', String(!!result && !result.valid));
+    validationEl.className = result && !result.valid ? 'geq-validation-error' : 'geq-validation-warning';
+    validationEl.textContent = result ? result.error || result.warnings[0] || '' : '';
   }
 
   function cancelPreview() {
     clearTimeout(previewTimer);
     previewVersion++;
+    preview.setAttribute('aria-busy', 'false');
   }
 
-  function schedulePreview() {
+  function schedulePreview(delay = 600) {
     cancelPreview();
     copyStatus.textContent = '';
     updateActions(false);
     previewImg.style.display = 'none';
     previewImg.removeAttribute('src');
-    previewErr.style.display = 'none';
+    previewErr.textContent = '';
+    retry.hidden = true;
     const latex = equation.trim();
-    hint.style.display = latex ? 'none' : 'block';
+    hint.hidden = !!latex;
+    hint.textContent = activeTab === 'recent' ? 'Choose a recent equation to edit it.' : 'Your equation will appear here.';
     if (!latex || inFlight) return;
 
+    const result = GEQ.validate(latex);
     if (activeTab === 'visual') {
-      updateActions(visualReady && GEQ.validate(latex).valid);
+      // MathLive already announces its own empty-box count.
+      if (!result.valid && !/\\placeholder\b/.test(latex)) showInsertError(result.error);
+      updateActions(visualReady && result.valid);
       return;
     }
-    if (!GEQ.validate(latex).valid) return;
+    if (!result.valid) {
+      if (activeTab === 'recent') previewErr.textContent = result.error;
+      else {
+        hint.hidden = false;
+        hint.textContent = 'Correct the source above to preview your equation.';
+      }
+      return;
+    }
+    preview.setAttribute('aria-busy', 'true');
+    hint.textContent = 'Rendering preview…';
+    hint.hidden = false;
     const version = previewVersion;
-    previewTimer = setTimeout(() => updatePreview(latex, version), 600);
+    previewTimer = setTimeout(() => updatePreview(latex, version), delay);
   }
+
+  retry.addEventListener('click', () => {
+    if (activeTab === 'latex') latexInput.focus();
+    else $('#geq-tab-recent').focus();
+    schedulePreview(0);
+  });
 
   async function loadImage(img, latex) {
     const { blob } = await GEQ.renderPng(latex);
@@ -588,14 +662,22 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       previewImg = next;
       previewImg.style.height = currentSize + 'px';
       previewImg.style.display = 'block';
-      previewErr.style.display = 'none';
+      previewImg.alt = 'Equation preview: ' + latex;
+      latexInput.setAttribute('aria-invalid', 'false');
       updateActions(true);
     } catch (error) {
       if (!current()) return;
       previewImg.style.display = 'none';
-      previewErr.style.display = 'block';
       previewErr.textContent = error.message || 'Could not render this equation. Check your LaTeX.';
+      const invalid = !!error.invalid;
+      latexInput.setAttribute('aria-invalid', String(invalid));
+      retry.hidden = invalid;
       updateActions(false);
+    } finally {
+      if (current()) {
+        hint.hidden = true;
+        preview.setAttribute('aria-busy', 'false');
+      }
     }
   }
 };
