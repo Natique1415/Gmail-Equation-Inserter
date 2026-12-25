@@ -12,6 +12,7 @@
     // in insertion order and never retain failed or undecodable results.
     const BLOB_CACHE_LIMIT = 32;
     const blobCache = new Map();
+    const rendering = new Map();
 
     GEQ.renderPng = async function (latex) {
         if (blobCache.has(latex)) {
@@ -21,8 +22,23 @@
             return cached;
         }
 
-        if (!GEQ.requestPng) throw new Error("Local rendering unavailable. Reopen the editor or reload Gmail.");
-        const blob = await GEQ.requestPng(latex);
+        // A thumbnail, preview and action can all request the same formula
+        // before it reaches the cache. Only share work from the same dialog.
+        const request = GEQ.requestPng;
+        if (!request) throw new Error("Local rendering unavailable. Reopen the editor or reload Gmail.");
+        const current = rendering.get(latex);
+        if (current?.request === request) return current.promise;
+        const job = { request, promise: renderAndCache(latex, request) };
+        rendering.set(latex, job);
+        try {
+            return await job.promise;
+        } finally {
+            if (rendering.get(latex) === job) rendering.delete(latex);
+        }
+    };
+
+    async function renderAndCache(latex, request) {
+        const blob = await request(latex);
         if (!blob?.size || blob.type !== "image/png") {
             throw new Error("Could not generate a PNG. Check your equation and try again.");
         }
@@ -39,15 +55,17 @@
             blobCache.delete(blobCache.keys().next().value);
         }
         return rendered;
-    };
+    }
 
-    GEQ.copyPng = async function (latex) {
+    GEQ.copyPng = async function (source) {
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+            // Observe any outstanding frame reply before reporting the failure.
+            await source;
             throw new Error("PNG copying is unavailable. Open Gmail in Chrome and try again.");
         }
         // Start the write within the click. Chrome can await the image while
         // rendering finishes, even if the user activation expires meanwhile.
-        const png = GEQ.renderPng(latex).then(rendered => rendered.blob);
+        const png = Promise.resolve(source).then(GEQ.renderPng).then(rendered => rendered.blob);
         let renderError;
         // A denied write can settle before the browser consumes the PNG.
         png.catch(error => { renderError = error; });
@@ -85,22 +103,17 @@
         }
     }
 
-    GEQ.saveToHistory = function (latex) {
+    GEQ.saveToHistory = async function (latex) {
         if (!latex || !latex.trim()) return;
         if (!storageAvailable()) {
             console.warn("[GEQ] chrome.storage unavailable — add \"storage\" permission to manifest.json, or reload the Gmail tab after updating the extension.");
             return;
         }
         try {
-            chrome.storage.local.get({ [HISTORY_KEY]: [] }, (data) => {
-                if (chrome.runtime.lastError) {
-                    console.warn("[GEQ] saveToHistory error:", chrome.runtime.lastError.message);
-                    return;
-                }
-                const history = data[HISTORY_KEY].filter((item) => item !== latex);
-                history.unshift(latex);
-                chrome.storage.local.set({ [HISTORY_KEY]: history.slice(0, HISTORY_MAX) });
-            });
+            const data = await chrome.storage.local.get({ [HISTORY_KEY]: [] });
+            const history = data[HISTORY_KEY].filter(item => item !== latex);
+            history.unshift(latex);
+            await chrome.storage.local.set({ [HISTORY_KEY]: history.slice(0, HISTORY_MAX) });
         } catch (err) {
             console.warn("[GEQ] saveToHistory threw — extension context likely invalidated. Reload the Gmail tab.", err.message);
         }
@@ -291,6 +304,7 @@
         }
 
         composeBody.dispatchEvent(new Event("input", { bubbles: true }));
-        GEQ.saveToHistory(latex);
+        // Finish the best-effort write before a newly opened dialog reads Recent.
+        await GEQ.saveToHistory(latex);
     };
 })();

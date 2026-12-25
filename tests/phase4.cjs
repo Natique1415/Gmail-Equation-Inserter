@@ -238,9 +238,9 @@ async function run(context) {
   assert.equal(await draft.locator('img').count(), 1);
   await button.click();
   await recent.click();
+  assert.equal(await page.locator('.geq-recent-target').textContent(), 'Visual');
   await page.locator('.geq-recent-item').click();
-  assert.equal(await page.locator('#geq-latex-input').inputValue(), '\\frac{x+1}{y}');
-  await page.locator('[data-tab="visual"]').click();
+  assert(await page.locator('[data-tab="visual"].geq-tab-active').isVisible());
   await page.locator('#geq-insert:enabled').waitFor();
   assert.equal(await frame.locator('#source').textContent(), '\\frac{x+1}{y}');
   await key('Escape');
@@ -260,6 +260,7 @@ async function run(context) {
   }));
   console.log('PASS Direct Visual insertion produces a decodable PNG without a prior copy');
 
+  await require('./integration.cjs')(page);
   assert.deepEqual(external, []);
   console.log('PASS No external HTTP requests during rendering');
   await page.goto(pathToFileURL(path.join(__dirname, 'phase2.html')).href);

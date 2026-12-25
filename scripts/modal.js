@@ -94,7 +94,10 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   // ── State ────────────────────────────────────────────────
   let activeTab = 'visual';
-  let visualLatex = '';
+  let lastEditor = 'visual';
+  // Preserve exact source (including whitespace) until a genuine edit.
+  // All previews and actions read this value, regardless of the open tab.
+  let equation = '';
   let currentSize = 22;
   let previewTimer = null;
   let inFlight = false;
@@ -124,15 +127,18 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   let editorTimeout;
   let visualReady = false;
   let revision = 0;
-  let nextRenderId = 0;
+  let importedRevision = 0;
+  let nextRequestId = 0;
   const pending = new Map();
 
-  function requestPng(latex) {
-    const id = ++nextRenderId;
+  const requestPng = latex => requestEditor('render', latex);
+
+  function requestEditor(type, latex) {
+    const id = ++nextRequestId;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Local rendering timed out. Try a shorter equation.')), 15000);
       pending.set(id, { resolve, reject, timer });
-      port.postMessage({ type: 'render', id, latex });
+      port.postMessage({ type, id, latex });
     }).finally(() => {
       clearTimeout(pending.get(id).timer);
       pending.delete(id);
@@ -183,6 +189,17 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   function handleEditorMessage({ data }) {
     if (!overlay.isConnected) return;
+    // Messages on this port are ordered. A sync reply follows any edits
+    // still in transit when the user clicked Copy or Insert.
+    if (data.type === 'synced') {
+      const job = pending.get(data.id);
+      if (!job) return;
+      const latex = equation.trim();
+      if (revision !== data.revision || !visualReady || !GEQ.validate(latex).valid) {
+        job.reject(new Error('Check the current equation before trying again.'));
+      } else job.resolve(latex);
+      return;
+    }
     if (data.type === 'png') {
       const job = pending.get(data.id);
       if (data.error) job?.reject(new Error(data.error));
@@ -198,10 +215,22 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       // Ignore replies for a previous LaTeX import. Loading a value can
       // normalize its spelling, so keep the original until an actual edit.
       if (data.revision !== revision) return;
+      if (data.type === 'invalid') {
+        importedRevision = -1;
+        visualReady = false;
+        if (activeTab === 'visual') {
+          switchTab('latex');
+          showInsertError('Visual could not load this equation. Correct the LaTeX and try again.');
+        }
+        return;
+      }
       if (data.type === 'loaded') visualReady = true;
-      else if (data.type === 'change' && activeTab === 'visual') {
-        visualLatex = data.latex;
-        clearInsertError();
+      else if (data.type === 'change') {
+        // A last keystroke may arrive just after leaving Visual. A newer
+        // edit in LaTeX or Recent has its own revision and wins instead.
+        setEquation(data.latex, 'visual');
+        if (!inFlight) schedulePreview();
+        return;
       } else return;
     }
     if (activeTab === 'visual') schedulePreview();
@@ -283,33 +312,46 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   overlay.addEventListener('click', (e) => { if (e.target === overlay && mousedownOnOverlay) closeModal(); });
 
   // ── Mode tabs ────────────────────────────────────────────
+  function setEquation(value, origin) {
+    if (value === equation) return;
+    equation = value;
+    if (origin !== 'visual') {
+      revision++;
+      visualReady = false;
+    }
+    if (origin !== 'latex' && activeTab !== 'visual') latexInput.value = value;
+    if (activeTab === 'latex') showValidation(value.trim());
+    clearInsertError();
+    copyStatus.textContent = '';
+  }
+
+  function switchTab(name) {
+    if (name === activeTab || inFlight) return;
+    activeTab = name;
+    if (name !== 'recent') lastEditor = name;
+
+    $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
+    visual.inert = name !== 'visual';
+    $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
+    $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
+    previewSection.style.display = name === 'visual' ? 'none' : '';
+
+    if (name === 'visual' && importedRevision !== revision && port) {
+      importedRevision = revision;
+      port.postMessage({ type: 'set', revision, latex: equation });
+    }
+    if (name === 'latex') {
+      if (latexInput.value !== equation) latexInput.value = equation;
+      showValidation(equation.trim());
+      latexInput.focus();
+    }
+    clearInsertError();
+    schedulePreview();
+    if (name === 'recent') renderRecentPanel();
+  }
+
   $$('.geq-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      const name = tab.dataset.tab;
-      if (name === activeTab || inFlight) return;
-      if (activeTab === 'visual') latexInput.value = visualLatex;
-      activeTab = name;
-
-      $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
-      visual.inert = name !== 'visual';
-      $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
-      $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
-
-      // Preview only needed on LaTeX and Recent tabs
-      previewSection.style.display = name === 'visual' ? 'none' : '';
-      if (name === 'latex') showValidation(latexInput.value.trim());
-      if (name === 'visual' && latexInput.value !== visualLatex) {
-        visualLatex = latexInput.value;
-        visualReady = false;
-        revision++;
-        port?.postMessage({ type: 'set', revision, latex: visualLatex });
-      }
-
-      clearInsertError();
-      schedulePreview();
-      if (name === 'recent') renderRecentPanel();
-      if (name === 'latex') latexInput.focus();
-    });
+    tab.addEventListener('click', () => switchTab(tab.dataset.tab));
   });
 
   // ── Recent panel ─────────────────────────────────────────
@@ -347,6 +389,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
                   <img alt="" />
                 </div>
                 <code class="geq-recent-code" title="${escapeAttr(latex)}">${escapeHtml(display)}</code>
+                <span class="geq-recent-target">${lastEditor === 'visual' ? 'Visual' : 'LaTeX'}</span>
                 <svg class="geq-recent-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                   <polyline points="9 18 15 12 9 6"/>
                 </svg>
@@ -378,18 +421,10 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           if (thumbnail.isConnected) thumbnail.alt = 'No preview';
         });
         btn.addEventListener('click', () => {
-          const latex = btn.dataset.latex;
-          activeTab = 'latex';
-          $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === 'latex'));
-          visual.inert = true;
-          $('#geq-panel-latex').style.display = '';
-          $('#geq-panel-recent').style.display = 'none';
-          previewSection.style.display = '';
-          latexInput.value = latex;
-          showValidation(latex);
-          clearInsertError();
-          schedulePreview();
-          latexInput.focus();
+          if (activeTab !== 'recent' || inFlight || version !== recentVersion) return;
+          setEquation(btn.dataset.latex, 'recent');
+          switchTab(lastEditor);
+          if (lastEditor === 'visual') $('[data-tab="visual"]').focus();
         });
       });
     });
@@ -397,8 +432,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   // ── LaTeX input ───────────────────────────────────────────
   latexInput.addEventListener('input', () => {
-    clearInsertError();
-    showValidation(latexInput.value.trim());
+    setEquation(latexInput.value, 'latex');
     schedulePreview();
   });
 
@@ -416,12 +450,17 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   copyBtn.addEventListener('click', async () => {
     if (copyBtn.disabled || !overlay.isConnected) return;
-    const version = previewVersion;
+    let version = previewVersion;
     copying = true;
     updateActions();
     copyStatus.textContent = 'Copying PNG…';
     try {
-      await GEQ.copyPng(getLatex());
+      const source = actionSource().then(latex => {
+        // Account for the last edit forwarded before the frame acknowledged Copy.
+        if (latex === equation.trim()) version = previewVersion;
+        return latex;
+      });
+      await GEQ.copyPng(source);
       if (overlay.isConnected && version === previewVersion) {
         copyStatus.textContent = 'PNG copied to clipboard.';
       }
@@ -439,8 +478,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   // ── Insert ────────────────────────────────────────────────
   insertBtn.addEventListener('click', async () => {
     if (inFlight || insertBtn.disabled || !overlay.isConnected) return;
-    const latex = getLatex();
-    if (!latex) return;
+    if (!equation.trim()) return;
 
     inFlight = true;
     modal.inert = true;
@@ -455,6 +493,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       </svg>Inserting...`;
 
     try {
+      const latex = await actionSource();
       await GEQ.doInsert(latex, composeBody, savedRange, currentSize);
       inFlight = false;
       closeModal(true);
@@ -462,15 +501,16 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       inFlight = false;
       modal.inert = false;
       showInsertError(err.message || 'Insert failed. Check the equation and try again.');
-      updateActions();
+      if (activeTab === 'visual') updateActions(visualReady && GEQ.validate(equation).valid);
+      else updateActions();
       insertBtn.textContent = 'Insert Equation';
       insertBtn.focus();
     }
   });
 
   // ── Helpers ───────────────────────────────────────────────
-  function getLatex() {
-    return activeTab === 'visual' ? visualLatex.trim() : latexInput.value.trim();
+  async function actionSource() {
+    return activeTab === 'visual' ? requestEditor('sync') : equation.trim();
   }
 
   function showInsertError(msg) {
@@ -512,7 +552,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     previewImg.style.display = 'none';
     previewImg.removeAttribute('src');
     previewErr.style.display = 'none';
-    const latex = getLatex();
+    const latex = equation.trim();
     hint.style.display = latex ? 'none' : 'block';
     if (!latex || inFlight) return;
 

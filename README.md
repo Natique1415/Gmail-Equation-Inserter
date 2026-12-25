@@ -28,6 +28,8 @@ Detailed usage instructions are available inside the extension popup.
 3. In **Visual**, type directly or choose a structure such as **Fraction**. Type in the first box, press **Tab** for the next empty box or **Shift+Tab** for the previous one, and use **→** to move out. Choose a symbol to insert it at the cursor. Use **LaTeX** to edit the source.
 4. Choose **Insert Equation** to paste the image at the cursor, or **Copy PNG** to put the image on your clipboard and keep the editor open.
 
+Visual and LaTeX edit the same equation. Switching tabs preserves your original LaTeX until you edit it in Visual. If Visual cannot load an expression, the editor returns to LaTeX with your input intact.
+
 The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
 
 Use **Tab** and **Shift+Tab** to move between controls and **Enter** or **Space** to activate a button. **Escape** closes the editor.
@@ -36,7 +38,9 @@ Inside the structure and symbol palettes, use **←** and **→** to move betwee
 
 ### Recent equations
 
-Open **Recent** to reuse up to ten previously inserted equations. Choose **Clear recent equations** to delete the saved list for this Chrome profile. Your current equation, drafts and editor size stay intact. If storage is unavailable, reload Gmail and try again.
+Open **Recent** to reuse up to ten previously inserted equations. Each row shows which editor will open the equation. To load an equation in a particular mode, switch to **Visual** or **LaTeX** before opening **Recent**. Browsing the list keeps the current equation available for Copy PNG and Insert.
+
+Choose **Clear recent equations** to delete the saved list for this Chrome profile. Your current equation, drafts and editor size stay intact. If storage is unavailable, reload Gmail and try again.
 
 ---
 

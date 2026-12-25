@@ -799,6 +799,11 @@ button.geq-toolbar-btn:focus-visible,
   min-width: 0;
 }
 
+.geq-recent-target {
+  color: #1a73e8;
+  font-size: 12px;
+}
+
 .geq-recent-arrow {
   flex-shrink: 0;
   color: #bdc1c6;

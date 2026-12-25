@@ -3,7 +3,7 @@ import { convertLatexToMarkup, validateLatex } from '../vendor/mathlive/mathlive
 
 const stylesheet = new URL('../vendor/mathlive/mathlive-static.css', import.meta.url);
 const SCALE = 2;
-const MAX_INPUT_LENGTH = 8192;
+export const MAX_INPUT_LENGTH = 8192;
 const MAX_SIDE = 8192;
 const MAX_PIXELS = 8_000_000;
 let styles;

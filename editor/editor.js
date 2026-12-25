@@ -1,5 +1,5 @@
 import { STRUCTURES, SYMBOL_GROUPS } from '../scripts/data.js';
-import { renderPng } from '../scripts/renderer.js';
+import { MAX_INPUT_LENGTH, renderPng } from '../scripts/renderer.js';
 
 const byId = id => document.getElementById(id);
 
@@ -20,7 +20,7 @@ window.addEventListener('message', function connect(event) {
 });
 
 async function start(port) {
-  const { MathfieldElement, convertLatexToMarkup } = await import('../vendor/mathlive/mathlive.min.mjs');
+  const { MathfieldElement, convertLatexToMarkup, validateLatex } = await import('../vendor/mathlive/mathlive.min.mjs');
   MathfieldElement.soundsDirectory = null;
   const field = new MathfieldElement();
   field.mathVirtualKeyboardPolicy = 'manual';
@@ -44,6 +44,10 @@ async function start(port) {
   // canvases at once. Editing messages never wait behind a thumbnail.
   let renders = Promise.resolve();
   port.onmessage = ({ data }) => {
+    if (data.type === 'sync') {
+      port.postMessage({ type: 'synced', id: data.id, revision });
+      return;
+    }
     if (data.type === 'render') {
       const { id, latex } = data;
       renders = renders.then(async () => {
@@ -56,13 +60,19 @@ async function start(port) {
       return;
     }
     if (data.type !== 'set') return;
-    revision = data.revision;
     try {
-      field.setValue(data.latex, { silenceNotifications: true });
+      const source = data.latex.trim();
+      if (source.length > MAX_INPUT_LENGTH || (source && validateLatex(source).length)) {
+        port.postMessage({ type: 'invalid', revision: data.revision });
+        return;
+      }
+      field.setValue(source, { silenceNotifications: true });
+      revision = data.revision;
       refresh();
       port.postMessage({ type: 'loaded', revision });
     } catch {
-      port.postMessage({ type: 'error' });
+      // A bad import must not take down the renderer or erase the raw source.
+      port.postMessage({ type: 'invalid', revision: data.revision });
     }
   };
   field.addEventListener('input', changed);

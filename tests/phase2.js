@@ -7,6 +7,7 @@
   const [first, second] = document.querySelectorAll('[contenteditable]');
   const [one, two, empty] = document.querySelectorAll('.geq-toolbar-btn');
   const history = [];
+  const saveToHistory = GEQ.saveToHistory;
   GEQ.saveToHistory = latex => history.push(latex);
   const png = document.createElement('canvas').toDataURL();
   const blob = await (await fetch(png)).blob();
@@ -265,6 +266,32 @@
     assert(history.length === 1, 'Failed render reached history');
   });
 
+  await test('Concurrent requests share one render and one result', async () => {
+    const start = requests;
+    const images = await Promise.all([1, 2, 3].map(() => GEQ.renderPng('shared')));
+    assert(requests === start + 1 && images.every(img => img === images[0]), 'Repeated rendering');
+  });
+
+  await test('History failure after paste cannot turn success into an insertion retry', async () => {
+    const original = window.chrome;
+    const stub = GEQ.saveToHistory;
+    const body = draft();
+    body.onpaste = pasteImage;
+    let writes = 0;
+    try {
+      window.chrome = { runtime: { id: 'test' }, storage: { local: {
+        async get() { return { geq_history: [] }; },
+        async set() { writes++; throw new Error('storage unavailable'); },
+      } } };
+      GEQ.saveToHistory = saveToHistory;
+      await GEQ.doInsert('confirmed', body, null, 22);
+      assert(writes === 1 && body.querySelectorAll('img').length === 1, 'Unexpected save or paste count');
+    } finally {
+      GEQ.saveToHistory = stub;
+      window.chrome = original;
+    }
+  });
+
   await test('32-entry cache refreshes hits and evicts the oldest', async () => {
     const body = draft();
     body.onpaste = pasteImage;
@@ -315,6 +342,7 @@
       button.click();
       button.dispatchEvent(new Event('click'));
       $('#geq-cancel').click();
+      await wait(0);
       assert(attempts === 1 && input.isConnected, 'Double insert or premature close');
       fail(new Error('Check your draft'));
       await wait(0);
