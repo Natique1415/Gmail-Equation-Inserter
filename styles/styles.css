@@ -165,18 +165,28 @@ button.geq-toolbar-btn:focus-visible,
   border-bottom: 1px solid #e8eaed;
 }
 
-#geq-modal:has(#geq-panel-visual:not([hidden])) {
+#geq-modal:has(#geq-panel-visual:not([inert])) {
   display: flex;
   flex-direction: column;
   height: min(730px, 100vh - 48px);
 }
 
-#geq-modal:has(#geq-panel-visual:not([hidden])) > * {
+#geq-modal:has(#geq-panel-visual:not([inert])) > * {
   flex-shrink: 0;
 }
 
 #geq-panel-visual {
   flex: 1 0 390px;
+}
+
+/* MathLive must still measure equations on the LaTeX and Recent tabs.
+   display:none would give the extension frame zero-sized text. */
+#geq-panel-visual[inert] {
+  position: absolute;
+  visibility: hidden;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 
 .geq-tab {

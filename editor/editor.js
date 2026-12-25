@@ -1,4 +1,5 @@
 import { STRUCTURES, SYMBOL_GROUPS } from '../scripts/data.js';
+import { renderPng } from '../scripts/renderer.js';
 
 const byId = id => document.getElementById(id);
 
@@ -39,7 +40,21 @@ async function start(port) {
   function changed() {
     port.postMessage({ type: 'change', revision, latex: refresh() });
   }
+  // Serialize rasterization so opening Recent cannot allocate ten large
+  // canvases at once. Editing messages never wait behind a thumbnail.
+  let renders = Promise.resolve();
   port.onmessage = ({ data }) => {
+    if (data.type === 'render') {
+      const { id, latex } = data;
+      renders = renders.then(async () => {
+        try {
+          port.postMessage({ type: 'png', id, blob: await renderPng(latex) });
+        } catch (error) {
+          port.postMessage({ type: 'png', id, error: error.message });
+        }
+      });
+      return;
+    }
     if (data.type !== 'set') return;
     revision = data.revision;
     try {

@@ -8,37 +8,12 @@
 
     window.GEQ = window.GEQ || {};
 
-    const CODECOGS_SVG = "https://latex.codecogs.com/svg.image?";
-    const CODECOGS_PNG = "https://latex.codecogs.com/png.image?";
-
-    // Map iteration follows insertion order. The first key is least recently used.
+    // Share completed PNGs across dialogs on this Gmail page. Refresh hits
+    // in insertion order and never retain failed or undecodable results.
     const BLOB_CACHE_LIMIT = 32;
     const blobCache = new Map();
 
-    /* ------------------------------------------------------------
-       SVG URL (used for previews in modal)
-       ------------------------------------------------------------ */
-    GEQ.buildSvgUrl = function (latex) {
-        return (
-            CODECOGS_SVG +
-            encodeURIComponent("\\bg{white}\\color{black}" + latex)
-        );
-    };
-
-    /* ------------------------------------------------------------
-       PNG URL (used for insertion)
-       ------------------------------------------------------------ */
-    function buildPngUrl(latex) {
-        return (
-            CODECOGS_PNG +
-            encodeURIComponent("\\dpi{150}\\bg{white}\\color{black}" + latex)
-        );
-    }
-
-    /* ------------------------------------------------------------
-       Render LaTeX → Blob  (cached + timeout)
-       ------------------------------------------------------------ */
-    async function renderPng(latex) {
+    GEQ.renderPng = async function (latex) {
         if (blobCache.has(latex)) {
             const cached = blobCache.get(latex);
             blobCache.delete(latex);
@@ -46,30 +21,10 @@
             return cached;
         }
 
-        const url = buildPngUrl(latex);
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 10_000);
-
-        let resp, blob;
-        try {
-            resp = await fetch(url, { signal: controller.signal });
-            if (resp.ok) blob = await resp.blob();
-        } catch (err) {
-            if (err.name === "AbortError") {
-                throw new Error("Render timed out — CodeCogs is slow. Try again in a moment.");
-            }
-            throw new Error("Network error — check your connection and try again.");
-        } finally {
-            clearTimeout(timeoutId);
-        }
-
-        if (!resp.ok) {
-            throw new Error(`CodeCogs returned ${resp.status}. Check your LaTeX syntax.`);
-        }
-
-        // An HTTP success can still contain an error page or a broken image.
-        if (!blob.size || blob.type !== "image/png") {
-            throw new Error("CodeCogs did not return a PNG. Check the equation and try again.");
+        if (!GEQ.requestPng) throw new Error("Local rendering unavailable. Reopen the editor or reload Gmail.");
+        const blob = await GEQ.requestPng(latex);
+        if (!blob?.size || blob.type !== "image/png") {
+            throw new Error("Could not generate a PNG. Check your equation and try again.");
         }
         let rendered;
         try {
@@ -84,7 +39,7 @@
             blobCache.delete(blobCache.keys().next().value);
         }
         return rendered;
-    }
+    };
 
     GEQ.copyPng = async function (latex) {
         if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
@@ -92,7 +47,7 @@
         }
         // Start the write within the click. Chrome can await the image while
         // rendering finishes, even if the user activation expires meanwhile.
-        const png = renderPng(latex).then(rendered => rendered.blob);
+        const png = GEQ.renderPng(latex).then(rendered => rendered.blob);
         let renderError;
         // A denied write can settle before the browser consumes the PNG.
         png.catch(error => { renderError = error; });
@@ -324,7 +279,7 @@
 
     GEQ.doInsert = async function (latex, composeBody, savedRange, size) {
         checkTarget(composeBody, savedRange);
-        const rendered = await renderPng(latex);
+        const rendered = await GEQ.renderPng(latex);
         checkTarget(composeBody, savedRange);
 
         const event = preparePaste(rendered.blob);

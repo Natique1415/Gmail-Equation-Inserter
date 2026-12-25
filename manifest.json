@@ -8,8 +8,7 @@
     "storage"
   ],
   "host_permissions": [
-    "https://mail.google.com/*",
-    "https://latex.codecogs.com/*"
+    "https://mail.google.com/*"
   ],
   "action": {
     "default_popup": "popup/popup.html",

@@ -32,8 +32,9 @@ const fixture = `<!doctype html><meta charset="utf-8">
 <script>
   document.querySelector('#draft').onpaste = event => {
     event.preventDefault();
+    window.pasted = event.clipboardData.files[0];
     const img = new Image();
-    img.alt = event.clipboardData.files[0].name;
+    img.alt = window.pasted.name;
     getSelection().getRangeAt(0).insertNode(img);
   };
 </script>`;
@@ -43,14 +44,17 @@ async function run(context) {
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  const png = Buffer.from(await page.evaluate(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = 43;
-    canvas.height = 21;
-    canvas.getContext('2d').fillText('x + y', 0, 14);
-    return canvas.toDataURL().split(',')[1];
-  }), 'base64');
-  let renders = 0;
+  page.on('console', msg => {
+    if (msg.type() === 'error') console.error(msg.text().slice(0, 300));
+  });
+  const external = [];
+  const preview = page.locator('#geq-preview-img');
+  async function requireCachedPng() {
+    // A second rasterization for Copy or Insert would fail the test.
+    await page.frameLocator('#geq-panel-visual iframe').locator('body').evaluate(() => {
+      HTMLCanvasElement.prototype.toBlob = () => { throw new Error('PNG cache miss'); };
+    });
+  }
   let blockWrite = false;
   await context.route(/^https?:/, route => {
     const url = new URL(route.request().url());
@@ -60,16 +64,13 @@ async function run(context) {
         headers: blockWrite ? { 'Permissions-Policy': 'clipboard-write=()' } : {},
       });
     }
-    if (url.hostname === 'latex.codecogs.com') {
-      if (url.pathname === '/png.image') renders++;
-      return route.fulfill({ contentType: 'image/png', body: png, headers: {
-        'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store',
-      } });
-    }
+    external.push(url.origin);
     return route.abort();
   });
 
   await page.goto(origin + '/fixture');
+  await context.setOffline(true);
+  assert.equal(await page.evaluate(() => navigator.onLine), false);
   const button = page.locator('.geq-toolbar-btn');
   const copy = page.locator('#geq-copy');
   const insert = page.locator('#geq-insert');
@@ -114,16 +115,15 @@ async function run(context) {
   assert(sigma.x >= formatting.x + formatting.width);
   console.log('PASS Separate table cells keep the equation button on the same line');
   if (process.argv.includes('--mathlive')) {
-    page.on('console', msg => {
-      if (msg.type() === 'error') console.error(msg.text().slice(0, 300));
-    });
     await require('./mathlive.cjs')(page);
+    assert.deepEqual(external, []);
     assert.deepEqual(errors, []);
     return;
   }
   if (process.argv.includes('--toolbar-only')) {
     await button.click();
     await page.locator('#geq-modal').waitFor();
+    assert.deepEqual(external, []);
     assert.deepEqual(errors, []);
     console.log('PASS Toolbar button opens the editor');
     return;
@@ -135,17 +135,27 @@ async function run(context) {
   assert(await copy.isDisabled() && await insert.isDisabled());
   await key('Tab');
   await key('Enter');
-  await page.locator('#geq-latex-input').fill('x+y');
-  await page.locator('#geq-copy:enabled').waitFor();
+  const input = page.locator('#geq-latex-input');
+  const invalid = '\\notARealCommand{x}';
+  await input.fill(invalid);
+  await page.locator('#geq-preview-error').waitFor();
+  assert(await insert.isDisabled() && await copy.isDisabled());
+  assert.equal(await input.inputValue(), invalid);
+  await input.fill('x+y');
+  await page.locator('#geq-copy:enabled, #geq-preview-error:visible').waitFor();
+  assert(await copy.isEnabled(), await page.locator('#geq-preview-error').textContent());
   await key('Tab');
   await key('Tab');
   assert(await focused(copy));
   const initial = await draft.innerHTML();
+  await preview.waitFor();
+  const size = await preview.evaluate(img => [img.naturalWidth, img.naturalHeight]);
+  assert(size.every(n => n > 32));
+  await requireCachedPng();
   // No clipboard permission overrides for the write. Use a trusted mouse click.
   await copy.click();
   await page.getByText('PNG copied to clipboard.', { exact: true }).waitFor();
   assert.equal(await draft.innerHTML(), initial);
-  assert.equal(renders, 1);
   // Only the test reads back the image it just wrote.
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
   const dimensions = await page.evaluate(async () => {
@@ -153,7 +163,7 @@ async function run(context) {
     const image = await createImageBitmap(await item.getType('image/png'));
     return [image.width, image.height];
   });
-  assert.deepEqual(dimensions, [43, 21]);
+  assert.deepEqual(dimensions, size);
   console.log('PASS Trusted Chrome click wrote a real PNG and left the draft unchanged');
 
   await recent.click();
@@ -166,12 +176,20 @@ async function run(context) {
   await page.locator('#geq-overlay').waitFor({ state: 'detached' });
   assert.equal(await draft.locator('img').count(), 1);
   assert.equal(await draft.locator('img').evaluate(img => img.style.height), '22px');
-  assert.equal(renders, 1);
+  assert.deepEqual(await page.evaluate(async () => {
+    const image = await createImageBitmap(window.pasted);
+    return [image.width, image.height];
+  }), size);
   console.log('PASS Insertion reuses the cached PNG and adds one image');
 
+  // Drop the in-memory cache so Recent must render from saved LaTeX alone.
+  await page.reload();
   await button.click();
   await recent.click();
-  await page.locator('.geq-recent-item').waitFor();
+  await page.waitForFunction(() => document.querySelector('.geq-recent-item img')?.naturalWidth > 0);
+  assert.deepEqual(await page.locator('.geq-recent-item img').evaluate(img =>
+    [img.naturalWidth, img.naturalHeight]), size);
+  console.log('PASS Offline Recent thumbnail after a cold reload');
   await key('Tab');
   assert(await focused(page.locator('#geq-recent-clear')));
   await key('Enter');
@@ -211,16 +229,13 @@ async function run(context) {
   await page.keyboard.type('y');
   assert.equal(await frame.locator('#source').textContent(), '\\frac{x+1}{y}');
   await page.locator('#geq-copy:enabled').waitFor();
-  const beforeCopy = renders;
-  const pngRequest = page.waitForRequest(req => req.url().startsWith('https://latex.codecogs.com/png.image?'));
   await copy.click();
-  assert(decodeURIComponent((await pngRequest).url()).endsWith('\\frac{x+1}{y}'));
   await page.getByText('PNG copied to clipboard.', { exact: true }).waitFor();
   assert.equal(await draft.innerHTML(), initial);
+  await requireCachedPng();
   await insert.click();
   await page.locator('#geq-overlay').waitFor({ state: 'detached' });
   assert.equal(await draft.locator('img').count(), 1);
-  assert.equal(renders, beforeCopy + 1);
   await button.click();
   await recent.click();
   await page.locator('.geq-recent-item').click();
@@ -231,6 +246,22 @@ async function run(context) {
   await key('Escape');
   console.log('PASS Visual copy, cached insertion and Recent round trip');
 
+  await page.reload();
+  await button.click();
+  await frame.locator('#root').click();
+  await frame.locator('math-field:focus-within').waitFor();
+  await page.keyboard.type('z');
+  await insert.click();
+  await page.locator('#geq-overlay').waitFor({ state: 'detached' });
+  assert.equal(await draft.locator('img').count(), 1);
+  assert(await page.evaluate(async () => {
+    const image = await createImageBitmap(window.pasted);
+    return window.pasted.type === 'image/png' && image.width > 32 && image.height > 32;
+  }));
+  console.log('PASS Direct Visual insertion produces a decodable PNG without a prior copy');
+
+  assert.deepEqual(external, []);
+  console.log('PASS No external HTTP requests during rendering');
   await page.goto(pathToFileURL(path.join(__dirname, 'phase2.html')).href);
   await page.waitForFunction(() => /All tests passed|failure\(s\)/.test(document.querySelector('#results').textContent), null, {timeout: 20000});
   const report = await page.locator('#results').innerText();

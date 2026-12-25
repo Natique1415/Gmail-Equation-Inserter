@@ -1,8 +1,7 @@
 /* modules/validator.js — Client-side LaTeX validation
  *
  * Returns: { valid: boolean, error: string|null, warnings: string[] }
- * Runs synchronously — no API calls. Catches the most common mistakes
- * before we ever hit CodeCogs, saving round-trips and giving instant feedback.
+ * Runs synchronously before MathLive typesets the equation.
  */
 window.GEQ = window.GEQ || {};
 

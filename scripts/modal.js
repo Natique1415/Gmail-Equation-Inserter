@@ -124,16 +124,36 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   let editorTimeout;
   let visualReady = false;
   let revision = 0;
+  let nextRenderId = 0;
+  const pending = new Map();
 
-  function visualUnavailable() {
+  function requestPng(latex) {
+    const id = ++nextRenderId;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Local rendering timed out. Try a shorter equation.')), 15000);
+      pending.set(id, { resolve, reject, timer });
+      port.postMessage({ type: 'render', id, latex });
+    }).finally(() => {
+      clearTimeout(pending.get(id).timer);
+      pending.delete(id);
+    });
+  }
+
+  function disconnectEditor() {
     clearTimeout(editorTimeout);
+    if (GEQ.requestPng === requestPng) delete GEQ.requestPng;
+    for (const job of pending.values()) job.reject(new Error('Local renderer closed. Reopen the editor.'));
     port?.close();
     port = null;
+  }
+
+  function visualUnavailable() {
+    disconnectEditor();
     visualReady = false;
     visual.shadowRoot?.replaceChildren(document.createElement('slot'));
     visual.classList.add('geq-panel');
     visual.setAttribute('role', 'alert');
-    visual.textContent = 'Visual editing is unavailable. Use the LaTeX tab or reload Gmail.';
+    visual.textContent = 'Local rendering is unavailable. You can still edit LaTeX. Reload Gmail to retry.';
     if (activeTab === 'visual') updateActions(false);
   }
 
@@ -147,14 +167,15 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       return visualUnavailable();
     }
     frame.style.cssText = 'display:block;width:100%;height:100%;border:0';
+    // Create the channel before load so early previews queue while the frame starts.
+    const channel = new MessageChannel();
+    port = channel.port1;
+    port.onmessage = handleEditorMessage;
+    GEQ.requestPng = requestPng;
     editorTimeout = setTimeout(visualUnavailable, 10000);
     frame.addEventListener('load', () => {
       if (!overlay.isConnected || !frame.isConnected) return;
-      const channel = new MessageChannel();
-      port = channel.port1;
-      port.onmessage = handleEditorMessage;
       frame.contentWindow.postMessage('geq-connect', new URL(frame.src).origin, [channel.port2]);
-      if (revision) port.postMessage({ type: 'set', revision, latex: visualLatex });
     }, { once: true });
     // Gmail rewrites document-level iframes with srcdoc="", overriding src.
     visual.attachShadow({ mode: 'open' }).append(frame);
@@ -162,6 +183,12 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
 
   function handleEditorMessage({ data }) {
     if (!overlay.isConnected) return;
+    if (data.type === 'png') {
+      const job = pending.get(data.id);
+      if (data.error) job?.reject(new Error(data.error));
+      else job?.resolve(data.blob);
+      return;
+    }
     if (data.type === 'error') return visualUnavailable();
     if (data.type === 'escape' && activeTab === 'visual') return closeModal();
     if (data.type === 'ready') {
@@ -228,8 +255,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     cancelPreview();
     clearTimeout(resizeSaveTimer);
     document.removeEventListener('keydown', handleKey, true);
-    clearTimeout(editorTimeout);
-    port?.close();
+    disconnectEditor();
     resizeObserver.disconnect();
     overlay.remove();
     if (!inserted) opener?.focus({ preventScroll: true });
@@ -265,7 +291,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       activeTab = name;
 
       $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
-      visual.hidden = name !== 'visual';
+      visual.inert = name !== 'visual';
       $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
       $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
 
@@ -318,7 +344,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
         return `
               <button class="geq-recent-item" data-latex="${escapeAttr(latex)}" data-idx="${i}">
                 <div class="geq-recent-preview">
-                  <img src="${GEQ.buildSvgUrl(latex)}" alt="equation" loading="lazy" />
+                  <img alt="" />
                 </div>
                 <code class="geq-recent-code" title="${escapeAttr(latex)}">${escapeHtml(display)}</code>
                 <svg class="geq-recent-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
@@ -347,11 +373,15 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       });
 
       recentContent.querySelectorAll('.geq-recent-item').forEach(btn => {
+        const thumbnail = btn.querySelector('img');
+        loadImage(thumbnail, btn.dataset.latex).catch(() => {
+          if (thumbnail.isConnected) thumbnail.alt = 'No preview';
+        });
         btn.addEventListener('click', () => {
           const latex = btn.dataset.latex;
           activeTab = 'latex';
           $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === 'latex'));
-          visual.hidden = true;
+          visual.inert = true;
           $('#geq-panel-latex').style.display = '';
           $('#geq-panel-recent').style.display = 'none';
           previewSection.style.display = '';
@@ -431,7 +461,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     } catch (err) {
       inFlight = false;
       modal.inert = false;
-      showInsertError(err.message || 'Insert failed — check your connection and try again.');
+      showInsertError(err.message || 'Insert failed. Check the equation and try again.');
       updateActions();
       insertBtn.textContent = 'Insert Equation';
       insertBtn.focus();
@@ -473,7 +503,6 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
   function cancelPreview() {
     clearTimeout(previewTimer);
     previewVersion++;
-    previewImg.onload = previewImg.onerror = null;
   }
 
   function schedulePreview() {
@@ -496,28 +525,37 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
     previewTimer = setTimeout(() => updatePreview(latex, version), 600);
   }
 
-  function updatePreview(latex, version) {
+  async function loadImage(img, latex) {
+    const { blob } = await GEQ.renderPng(latex);
+    const url = URL.createObjectURL(blob);
+    try {
+      img.src = url;
+      await img.decode();
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function updatePreview(latex, version) {
     const current = () => overlay.isConnected && !inFlight && version === previewVersion;
     if (!current()) return;
-    // Give each request its own event target. A late event from the old
-    // image must never run the new image's handlers.
+    // Decode offscreen. Only the current revision can replace the preview.
     const next = previewImg.cloneNode(false);
-    previewImg.replaceWith(next);
-    previewImg = next;
-    previewImg.onload = () => {
+    try {
+      await loadImage(next, latex);
       if (!current()) return;
+      previewImg.replaceWith(next);
+      previewImg = next;
       previewImg.style.height = currentSize + 'px';
       previewImg.style.display = 'block';
       previewErr.style.display = 'none';
       updateActions(true);
-    };
-    previewImg.onerror = () => {
+    } catch (error) {
       if (!current()) return;
       previewImg.style.display = 'none';
       previewErr.style.display = 'block';
-      previewErr.textContent = 'Warning: Could not render — check your LaTeX syntax.';
+      previewErr.textContent = error.message || 'Could not render this equation. Check your LaTeX.';
       updateActions(false);
-    };
-    previewImg.src = GEQ.buildSvgUrl(latex);
+    }
   }
 };

@@ -11,12 +11,11 @@
   const png = document.createElement('canvas').toDataURL();
   const blob = await (await fetch(png)).blob();
   let requests = 0;
-  window.fetch = async () => {
+  GEQ.requestPng = async () => {
     requests++;
-    return new Response(blob);
+    return blob;
   };
-  GEQ.buildSvgUrl = () => png;
-  const render = window.fetch;
+  const render = GEQ.requestPng;
   let failures = 0;
   async function test(name, run) {
     try {
@@ -26,7 +25,7 @@
       failures++;
       output.textContent += 'FAIL ' + name + ' — ' + error.message + '\n' + error.stack + '\n';
     } finally {
-      window.fetch = render;
+      GEQ.requestPng = render;
       $('#geq-cancel')?.click();
       history.length = 0;
     }
@@ -218,7 +217,7 @@
     const body = draft();
     let pasted = false;
     body.onpaste = () => { pasted = true; };
-    window.fetch = async () => {
+    GEQ.requestPng = async () => {
       body.remove();
       return render();
     };
@@ -253,15 +252,15 @@
     }
   });
 
-  await test('Failed PNG fetch and invalid image are never cached', async () => {
+  await test('Failed local render and invalid image are never cached', async () => {
     const body = draft();
     body.onpaste = pasteImage;
     const insert = () => GEQ.doInsert('failed', body, null, 22);
-    window.fetch = async () => new Response(null, { status: 503 });
-    await rejects(insert(), /503/);
-    window.fetch = async () => new Response('bad', { headers: { 'Content-Type': 'image/png' } });
+    GEQ.requestPng = async () => { throw new Error('Render failed'); };
+    await rejects(insert(), /Render failed/);
+    GEQ.requestPng = async () => new Blob(['bad'], { type: 'image/png' });
     await rejects(insert(), /read/i);
-    window.fetch = render;
+    GEQ.requestPng = render;
     await insert();
     assert(history.length === 1, 'Failed render reached history');
   });
@@ -289,15 +288,21 @@
       input.value = text;
       input.dispatchEvent(new Event('input'));
     };
+    let oldLoad, oldError;
+    GEQ.requestPng = () => new Promise(resolve => { oldLoad = resolve; });
     type('old');
     await wait(700);
-    const oldLoad = $('#geq-preview-img').onload;
-    const oldError = $('#geq-preview-img').onerror;
-    type('new');
-    oldLoad();
+    GEQ.requestPng = () => new Promise((_, reject) => { oldError = reject; });
+    type('older');
+    oldLoad(blob);
+    await wait(100);
     assert(button.disabled, 'Old load enabled insert during debounce');
+    await wait(600);
+    GEQ.requestPng = render;
+    type('new');
     await wait(700);
-    oldError();
+    oldError(new Error('Stale render'));
+    await wait(0);
     assert(!button.disabled, 'Old error disabled latest preview');
     const insert = GEQ.doInsert;
     let attempts = 0;
@@ -328,16 +333,10 @@
     $('[data-tab="latex"]').click();
     $('#geq-latex-input').value = 'closed';
     $('#geq-latex-input').dispatchEvent(new Event('input'));
-    const url = GEQ.buildSvgUrl;
-    let calls = 0;
-    try {
-      GEQ.buildSvgUrl = () => { calls++; return png; };
-      $('#geq-close').click();
-      await wait(700);
-      assert(calls === 0 && !$('#geq-overlay'), 'Work ran after close');
-    } finally {
-      GEQ.buildSvgUrl = url;
-    }
+    const before = requests;
+    $('#geq-close').click();
+    await wait(700);
+    assert(requests === before && !$('#geq-overlay'), 'Work ran after close');
   });
 
   await test('Unavailable history storage leaves the editor usable', async () => {

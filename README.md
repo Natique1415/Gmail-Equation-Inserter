@@ -43,20 +43,19 @@ Open **Recent** to reuse up to ten previously inserted equations. Choose **Clear
 ## How It Works
 
 - **Visual** uses bundled MathLive to typeset the equation and preview all 18 structures locally. The palette contains 97 symbols across Greek, Operations, Relations, Arrows and Misc.
-- **LaTeX** and **Recent** can request previews from CodeCogs before insertion. Copy and Insert use CodeCogs to render the PNG.
+- **LaTeX** previews, **Recent** thumbnails, **Copy PNG** and **Insert Equation** use the same local PNG renderer. It embeds bundled fonts in an SVG, then draws the equation on a canvas at twice the measured size. Each Gmail tab reuses up to 32 PNGs in memory.
+- Rendering works offline once the extension is loaded. Gmail still manages draft synchronization, attachments and sending. Unsupported commands, unfinished templates, inputs longer than 8,192 characters and oversized images may require editing before export.
 - The extension pastes the image into the selected draft. If it cannot confirm the paste, check the draft before retrying to avoid a duplicate.
 
-Recipients **do not need any extension** to view the equation.
-
-See [Privacy](PRIVACY.md) for what is sent to CodeCogs and saved locally.
+See [Privacy](PRIVACY.md) for local storage, rendering and clipboard behavior.
 
 ## Tests
 
 Open [tests/phase2.html](tests/phase2.html) in Chrome to run the local regression tests.
 
-For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, intercepts Gmail and CodeCogs requests, and writes a test PNG to the browser clipboard.
+For the unpacked extension tests, install `playwright-core` in a separate test directory, set `NODE_PATH` to that directory's `node_modules`, and run `npx playwright-core install chromium --no-shell` there. From this repository run `node tests/phase4.cjs`. The suite uses Chrome for Testing with a temporary profile, serves a synthetic Gmail fixture, blocks external HTTP requests and writes test PNGs to the browser clipboard.
 
-Run `node tests/phase4.cjs --mathlive` for Visual editing, tab switching, layout checks and a test-only local PNG export experiment. Set `GEQ_PREVIEW` to an existing directory to save the sample PNGs and editor screenshots.
+Run `node tests/phase4.cjs --mathlive` for Visual editing, tab switching, layout checks and local PNG export tests. Set `GEQ_PREVIEW` to an existing directory to save the sample PNGs and editor screenshots.
 
 
 

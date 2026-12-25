@@ -155,7 +155,7 @@ module.exports = async function testMathLive(page) {
   console.log('PASS Unfilled templates block export and survive tab changes');
   await require('./palette.cjs')(page, frame);
   assert.deepEqual(network, []);
-  await require('./png-proof.cjs')(page, frame);
+  await require('./renderer.cjs')(page, frame);
   await frame.locator('math-field').click();
   await key('Escape');
   await page.locator('#geq-overlay').waitFor({ state: 'detached' });
