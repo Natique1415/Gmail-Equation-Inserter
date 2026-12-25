@@ -7,11 +7,34 @@ body {
 h2 { margin: 14px 0 0; }
 h2:first-child { margin-top: 0; }
 
-.geq-struct-btn math {
-  height: 26px;
-  font-size: 18px;
+h2.scrollable::after {
+  content: "Scroll for more ↕";
+  margin-left: 8px;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: #5f6368;
+}
+
+.structure-preview {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  font-size: var(--preview-size, 18px);
   color: #202124;
 }
+
+#sum, #product, #cases { --preview-size: 10px; }
+#integral, #double-integral, #contour, #matrix { --preview-size: 12px; }
+#limit, #fraction { --preview-size: 14px; }
+
+#geq-structures, #geq-sym-grid {
+  scrollbar-width: thin;
+  scrollbar-color: #bdc1c6 transparent;
+  scroll-snap-type: y proximity;
+}
+
+.geq-struct-btn, .geq-sym { scroll-snap-align: start; scroll-margin: 4px; }
 
 #geq-visual-eq-wrap:has(math-field:focus-within) {
   border-color: #1a73e8;
@@ -47,6 +70,11 @@ math-field {
   outline: none;
   font-size: 28px;
   --caret-color: #1a73e8;
+  /* MathLive otherwise uses a charcoal rectangle on light editors when
+     the OS prefers dark mode. Keep the active delimiter and caret blue. */
+  --contains-highlight-background-color: transparent;
+  --contains-highlight-color: #1a73e8;
+  --selection-color: #202124;
   --selection-background-color: #d4e6ff;
 }
 
@@ -72,8 +100,12 @@ math-field::part(virtual-keyboard-toggle) { display: none; }
   line-height: 1.7;
 }
 
-@media (max-width: 480px) {
-  #help { flex-basis: 100%; }
+@media (max-width: 520px) {
+  .geq-sym-tab { padding-inline: 6px; }
+  .geq-sym-tab-icon { display: none; }
+  #help { font-size: 11px; flex: 1; }
+  #geq-visual-eq-actions { gap: 4px; }
+  #geq-visual-eq-wrap { padding-inline: 8px; }
 }
 
 kbd {
@@ -84,6 +116,7 @@ kbd {
 }
 
 #source {
+  box-sizing: border-box;
   background: #f8f9fa;
   border: 1px solid #e8eaed;
   border-radius: 8px;
@@ -99,3 +132,24 @@ kbd {
 
 #source:empty::before { content: "Your LaTeX will appear here"; color: #70757a; }
 button:focus-visible, pre:focus-visible { outline: 2px solid #1a73e8; outline-offset: 2px; }
+
+/* Saved editor dimensions can predate the full palette. Keep the math
+   field and actions in view while the two palettes scroll independently. */
+@media (max-height: 560px) {
+  .geq-panel { padding-top: 10px; }
+  h2 { margin-top: 10px; }
+  .geq-section-label { margin-bottom: 5px; }
+  #workspace { min-height: 72px; }
+  #geq-visual-eq-wrap { padding-block: 6px; gap: 4px; }
+  #geq-visual-eq-actions { padding-top: 5px; }
+  #source { min-height: 32px; padding-block: 5px; }
+}
+
+@media (max-height: 495px) {
+  #geq-structures { max-height: 62px; }
+}
+
+@media (max-height: 435px) {
+  #geq-sym-grid { height: 34px; }
+  #workspace { min-height: 60px; }
+}

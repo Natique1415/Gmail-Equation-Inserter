@@ -25,12 +25,14 @@ Detailed usage instructions are available inside the extension popup.
 
 1. Open Gmail and click **Compose** (or reply to an email).
 2. Click **∑** near the formatting or attachment controls in the same draft.
-3. In **Visual**, type directly or choose **Fraction**, **Square root**, or **Power**. Press **Tab** to move to the next box and **→** to continue outside a structure. Use **LaTeX** to edit the source.
+3. In **Visual**, type directly or choose a structure such as **Fraction**. Type in the first box, press **Tab** for the next empty box or **Shift+Tab** for the previous one, and use **→** to move out. Choose a symbol to insert it at the cursor. Use **LaTeX** to edit the source.
 4. Choose **Insert Equation** to paste the image at the cursor, or **Copy PNG** to put the image on your clipboard and keep the editor open.
 
 The size slider sets the image height in Gmail. Copy PNG uses the full rendered image. Copying leaves the draft and recent history unchanged. If Chrome blocks copying, check clipboard access for Gmail and retry. Insertion is still available.
 
 Use **Tab** and **Shift+Tab** to move between controls and **Enter** or **Space** to activate a button. **Escape** closes the editor.
+
+Inside the structure and symbol palettes, use **←** and **→** to move between buttons, or **Home** and **End** to jump to the first or last one. In smaller windows, scroll within each palette for more choices. Select part of an equation before choosing a structure to wrap it.
 
 ### Recent equations
 
@@ -40,7 +42,7 @@ Open **Recent** to reuse up to ten previously inserted equations. Choose **Clear
 
 ## How It Works
 
-- **Visual** typesets the equation locally with bundled MathLive. The three templates above are the current Visual palette.
+- **Visual** uses bundled MathLive to typeset the equation and preview all 18 structures locally. The palette contains 97 symbols across Greek, Operations, Relations, Arrows and Misc.
 - **LaTeX** and **Recent** can request previews from CodeCogs before insertion. Copy and Insert use CodeCogs to render the PNG.
 - The extension pastes the image into the selected draft. If it cannot confirm the paste, check the draft before retrying to avoid a duplicate.
 

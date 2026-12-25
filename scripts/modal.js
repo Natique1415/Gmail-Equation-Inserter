@@ -265,7 +265,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
       activeTab = name;
 
       $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === name));
-      visual.style.display = name === 'visual' ? '' : 'none';
+      visual.hidden = name !== 'visual';
       $('#geq-panel-latex').style.display = name === 'latex' ? '' : 'none';
       $('#geq-panel-recent').style.display = name === 'recent' ? '' : 'none';
 
@@ -351,7 +351,7 @@ GEQ.openModal = function (composeBody, savedRange, opener) {
           const latex = btn.dataset.latex;
           activeTab = 'latex';
           $$('.geq-tab').forEach(t => t.classList.toggle('geq-tab-active', t.dataset.tab === 'latex'));
-          $('#geq-panel-visual').style.display = 'none';
+          visual.hidden = true;
           $('#geq-panel-latex').style.display = '';
           $('#geq-panel-recent').style.display = 'none';
           previewSection.style.display = '';
