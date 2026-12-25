@@ -193,47 +193,102 @@
         }
     }
 
+    // A live Range can collapse to the start of a line when Gmail replaces
+    // its wrapper. Snapshot the logical position before dispatch instead.
+    function position(body, node, offset) {
+        const prefix = document.createRange();
+        prefix.setStart(body, 0);
+        prefix.setEnd(node, offset);
+        const text = prefix.toString().replace(/[\u200b\ufeff]/g, "").replace(/\u00a0/g, " ");
+        let breaks = 0;
+        for (const separator of body.querySelectorAll("br, hr")) {
+            if (!prefix.intersectsNode(separator)) break;
+            breaks++;
+        }
+        return { text, breaks };
+    }
+
     function nearInsertion(img, body, anchor) {
         if (!body.contains(img) || img.closest('.gmail_signature, .gmail_quote, [data-smartmail="gmail_signature"]')) {
             return false;
         }
-        // A live, collapsed range stays before inserted content even when a
-        // text node is split. Treat adjacent images as competing candidates.
-        if (anchor.comparePoint(img, 0) !== 1) return false;
-        const gap = anchor.cloneRange();
-        gap.setEndBefore(img);
-        return !gap.toString() && !gap.cloneContents().querySelector("br, hr");
+        const at = position(body, img, 0);
+        if (at.text !== anchor.text) return false;
+        return at.breaks === anchor.breaks ||
+            (anchor.placeholder && !body.contains(anchor.placeholder) && at.breaks === 0);
     }
 
-    function findPastedImage(added, existing, body, anchor, rendered) {
-        const nearby = Array.from(added).filter(img =>
-            !existing.has(img) && nearInsertion(img, body, anchor)
-        );
-        const named = nearby.filter(img => img.alt === "equation.png" || img.title === "equation.png");
-        if (named.length === 1) return named[0];
+    function namedEquation(img) {
+        return img.alt === "equation.png" || img.title === "equation.png";
+    }
 
-        // Gmail may omit the filename during upload. Only accept a single
-        // inline upload whose original dimensions match our decoded PNG.
-        if (nearby.length !== 1) return null;
-        const [img] = nearby;
-        if (img.alt || img.title || img.naturalWidth !== rendered.width ||
-            img.naturalHeight !== rendered.height) return null;
-        return /^(?:blob:|data:image\/png[;,]|cid:|https:\/\/mail\.google\.com\/mail\/.*[?&]view=att(?:&|$))/i.test(img.src) ? img : null;
+    function genericLabel(label) {
+        return !label || /^(?:inline |pasted )?image(?:[ -]?\d+| \(\d+\))?(?:\.png)?$/i.test(label.trim());
+    }
+
+    // Compare only already-loaded local images. Never fetch a draft image
+    // or trust an arbitrary upload just because it has the same dimensions.
+    function samePixels(img, original) {
+        const canvas = document.createElement("canvas");
+        canvas.width = original.naturalWidth;
+        canvas.height = original.naturalHeight;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return false;
+        const pixels = source => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(source, 0, 0);
+            return new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+        };
+        try {
+            const expected = pixels(original);
+            const actual = pixels(img);
+            for (let i = 0; i < expected.length; i++) {
+                if (expected[i] !== actual[i]) return false;
+            }
+            return true;
+        } catch {
+            return false;
+        } finally {
+            canvas.width = 0;
+        }
     }
 
     const UNCONFIRMED = "Could not confirm the paste. Check your draft and retry only if the equation is missing.";
 
     async function simulatePasteImage(body, event, range, size, rendered) {
         const existing = new Set(body.querySelectorAll("img"));
-        const anchor = range.cloneRange();
-        anchor.collapse(true);
+        const anchor = position(body, range.startContainer, range.startOffset);
+        // With no saved caret, the end of an empty editor can sit after its
+        // only <br>. Gmail may consume that placeholder during paste.
+        if (!anchor.text && anchor.breaks === 1 && !existing.size && !body.textContent.trim() &&
+            body.querySelectorAll("br, hr").length === 1) {
+            anchor.placeholder = body.querySelector("br");
+        }
         const added = new Set();
-        let observer, timer, onLoad;
+        const original = new Image();
+        let observer, timer, onLoad, loading;
         try {
             await new Promise((resolve, reject) => {
+                function matchesUpload(img) {
+                    if (img.naturalWidth !== rendered.width || img.naturalHeight !== rendered.height) return false;
+                    const src = img.currentSrc || img.src;
+                    if (/^(?:blob:|data:image\/png[;,])/i.test(src)) {
+                        // Decode lazily. The load callback rechecks the live
+                        // candidate set in case Gmail replaced the upload.
+                        if (!original.src) {
+                            original.onload = () => confirm([]);
+                            original.src = URL.createObjectURL(rendered.blob);
+                        }
+                        return original.naturalWidth > 0 && samePixels(img, original);
+                    }
+                    // Uploaded Gmail attachments may be cross-origin. Require
+                    // an inline attachment URL and no conflicting filename.
+                    return /^(?:cid:|https:\/\/mail\.google\.com\/mail\/.*[?&]view=(?:att|fimg)(?:&|$))/i.test(src);
+                }
+
                 function confirm(records) {
                     try {
-                        checkTarget(body, anchor);
+                        checkTarget(body);
                         for (const record of records) {
                             for (const node of record.addedNodes) {
                                 if (node.nodeType !== Node.ELEMENT_NODE) continue;
@@ -241,8 +296,19 @@
                                 node.querySelectorAll("img").forEach(img => added.add(img));
                             }
                         }
-                        const img = findPastedImage(added, existing, body, anchor, rendered);
-                        if (!img) return;
+                        const nearby = Array.from(added).filter(img =>
+                            !existing.has(img) && nearInsertion(img, body, anchor)
+                        );
+                        const named = nearby.filter(namedEquation);
+                        loading = null;
+                        let img = named.length === 1 ? named[0] : null;
+                        if (!img) {
+                            if (nearby.length !== 1) return;
+                            img = nearby[0];
+                            if (!genericLabel(img.alt) || !genericLabel(img.title)) return;
+                            if (!img.naturalWidth) loading = img;
+                            if (!matchesUpload(img)) return;
+                        }
                         sizeImage(img, size);
                         resolve();
                     } catch {
@@ -254,9 +320,15 @@
                 body.addEventListener("load", onLoad, true);
                 // Some uploads set the image source after inserting a wrapper.
                 observer.observe(body, {
-                    childList: true, subtree: true, attributeFilter: ["src", "alt", "title"],
+                    childList: true, subtree: true, characterData: true, attributeFilter: ["src", "alt", "title"],
                 });
-                timer = setTimeout(() => reject(new Error(UNCONFIRMED)), 3000);
+                const expire = () => reject(new Error(UNCONFIRMED));
+                timer = setTimeout(() => {
+                    // Allow one bounded grace period only for an actual
+                    // pending upload at the cursor. Never dispatch again.
+                    if (loading && body.contains(loading)) timer = setTimeout(expire, 5000);
+                    else expire();
+                }, 3000);
                 try {
                     body.dispatchEvent(event);
                 } catch {
@@ -264,6 +336,8 @@
                 }
             });
         } finally {
+            original.onload = null;
+            if (original.src) URL.revokeObjectURL(original.src);
             observer?.disconnect();
             body.removeEventListener("load", onLoad, true);
             clearTimeout(timer);

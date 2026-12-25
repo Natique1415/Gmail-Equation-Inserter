@@ -115,4 +115,44 @@ module.exports = async function testIntegration(page) {
   await ready();
   await page.keyboard.press('Escape');
   console.log('PASS Immediate history reload and clearing Recent preserve the current equation');
+
+  // The compose editor may normalize an empty line and label a clipboard
+  // upload "image.png" even though the original File is named equation.png.
+  await page.reload();
+  await page.evaluate(() => {
+    const draft = document.querySelector('#draft');
+    draft.innerHTML = '<div><br></div><div class="gmail_signature">Test signature</div>';
+    draft.focus();
+    getSelection().collapse(draft.firstChild, 0);
+    window.pastes = 0;
+    draft.onpaste = event => {
+      event.preventDefault();
+      window.pastes++;
+      const img = new Image();
+      img.alt = 'image.png';
+      const url = URL.createObjectURL(event.clipboardData.files[0]);
+      img.onload = () => URL.revokeObjectURL(url);
+      draft.firstChild.replaceChildren('\u200b', img, document.createElement('br'));
+      img.src = url;
+    };
+  });
+  await open();
+  await tab('latex');
+  await input.fill('2%2');
+  await ready();
+  await page.locator('#geq-size').fill('40');
+  await page.locator('#geq-insert').click();
+  await page.locator('#draft img').waitFor();
+  await page.locator('#geq-overlay').waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => window.pastes), 1);
+  assert.equal(await page.locator('#draft img').count(), 1);
+  assert.equal(await page.locator('#draft img').evaluate(img => img.style.height), '40px');
+  assert.equal(await page.locator('#draft .gmail_signature').textContent(), 'Test signature');
+  await open();
+  await tab('recent');
+  await items.first().waitFor();
+  assert.equal(await items.count(), 1);
+  assert.equal(await items.first().getAttribute('data-latex'), '2%2');
+  await page.keyboard.press('Escape');
+  console.log('PASS Renamed clipboard PNG closes the editor once and preserves the signature and 40px height');
 };

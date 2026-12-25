@@ -130,6 +130,72 @@
     assert(body.firstChild.style.height === '28px', 'Wrong size');
   });
 
+  await test('Generic Gmail image labels do not hide an exact PNG match', async () => {
+    const body = draft();
+    body.onpaste = event => {
+      event.preventDefault();
+      const img = new Image();
+      img.alt = 'image.png';
+      img.src = png;
+      body.append(img);
+    };
+    await GEQ.doInsert('x', body, null, 40);
+    assert(body.firstChild.style.height === '40px' && history.length === 1, 'Missed renamed upload');
+  });
+
+  await test('A rebuilt line preserves the original text position', async () => {
+    const body = draft('<div>beforeafter</div>');
+    body.onpaste = event => {
+      event.preventDefault();
+      body.innerHTML = '<div>before<span><img alt="equation.png"></span>after<img alt="equation.png"></div>';
+    };
+    await GEQ.doInsert('x', body, caret(body.firstChild.firstChild, 6), 24);
+    const [equation, other] = body.querySelectorAll('img');
+    assert(equation.style.height === '24px' && !other.style.height, 'Lost insertion point');
+  });
+
+  await test('Slow inline attachment replaces a blank draft placeholder', async () => {
+    const body = draft('<div><br></div>');
+    const img = new Image();
+    img.alt = 'image.png';
+    // Simulate a decoded attachment without contacting Gmail.
+    Object.defineProperties(img, {
+      currentSrc: { value: 'https://mail.google.com/mail/u/0?ui=2&view=fimg&disp=emb' },
+      naturalWidth: { get: () => loaded ? 300 : 0 },
+      naturalHeight: { get: () => loaded ? 150 : 0 },
+    });
+    let loaded = false;
+    body.onpaste = event => {
+      event.preventDefault();
+      body.firstChild.replaceChildren(img);
+      setTimeout(() => {
+        loaded = true;
+        img.dispatchEvent(new Event('load'));
+      }, 3100);
+    };
+    await GEQ.doInsert('x', body, null, 37);
+    assert(loaded && img.style.height === '37px' && history.length === 1, 'Did not wait for inline image');
+  });
+
+  await test('A same-size unrelated PNG is ignored until the real upload replaces it', async () => {
+    const body = draft();
+    const canvas = document.createElement('canvas');
+    canvas.getContext('2d').fillRect(0, 0, 1, 1);
+    const unrelated = new Image();
+    unrelated.alt = 'image.png';
+    unrelated.src = canvas.toDataURL();
+    await unrelated.decode();
+    const equation = new Image();
+    equation.src = png;
+    body.onpaste = event => {
+      event.preventDefault();
+      body.append(unrelated);
+      setTimeout(() => unrelated.replaceWith(equation), 60);
+    };
+    await GEQ.doInsert('x', body, null, 25);
+    assert(!unrelated.style.height && equation.style.height === '25px', 'Accepted different pixels');
+  });
+
   await test('Adjacent uploads must be distinguishable before resizing', async () => {
     const body = draft();
     const firstUpload = new Image();
