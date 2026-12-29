@@ -4,11 +4,15 @@ Build an equation in a Gmail draft and insert it at the cursor as a PNG. Choose 
 
 [Install](#install-in-chrome) · [Try a fraction](#try-a-fraction) · [Troubleshooting](#troubleshooting) · [Privacy](PRIVACY.md) · [Tests](#tests)
 
-## 15-second demo
+## Demo
 
-![A user opens the equation editor with the sigma button, fills in a fraction, previews it at 40 pixels and inserts it above a signature.](screenshots/insert-fraction.gif)
+[Watch the 36-second walkthrough with sound (MP4)](screenshots/insert-fraction.mp4)
 
-[Download the MP4](screenshots/insert-fraction.mp4) · [Visual editor](screenshots/visual.png) · [LaTeX preview](screenshots/latex.png) · [Inserted equation](screenshots/result.png) · [Recent](screenshots/recent.png)
+Build the golden ratio with **Fraction** and **Square root**, check the LaTeX preview, then insert the PNG above a signature. The full video also shows how to reopen the formula from **Recent** and use **Copy PNG**.
+
+![15-second preview showing the golden ratio built in Visual, previewed at 40 px and inserted above a signature.](screenshots/insert-fraction.gif)
+
+[Visual editor](screenshots/visual.png) · [LaTeX preview](screenshots/latex.png) · [Inserted equation](screenshots/result.png) · [Recent](screenshots/recent.png)
 
 The demo uses the unpacked extension in Chrome with a simulated compose window and a fictional recipient. No email was sent.
 
